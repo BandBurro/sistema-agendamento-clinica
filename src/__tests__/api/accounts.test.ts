@@ -35,15 +35,12 @@ const post = (body: object, ip = randomUUID()) =>
     body: JSON.stringify(body),
     headers: { "x-forwarded-for": ip },
   });
-const newUser = async (data: object = {}) =>
-  prisma.user.create({
-    data: {
-      email: `${randomUUID()}@test.local`,
-      name: "Teste",
-      password: await bcrypt.hash("Antiga123", 4),
-      ...data,
-    },
-  });
+const newUser = async (data: object = {}) => {
+  const email = `${randomUUID()}@test.local`;
+  const password = await bcrypt.hash("Antiga123", 4);
+  const user = await prisma.user.create({ data: { email, name: "Teste", password, ...data } });
+  return { ...user, email };
+};
 const askLink = async (email: string) => {
   const res = await forgot(post({ email }));
   await Promise.all(background);
@@ -81,7 +78,7 @@ const form = () => ({
       where: { id: user.id },
       omit: { password: false },
     });
-    expect(await bcrypt.compare("NovaSenha1", after.password)).toBe(true);
+    expect(await bcrypt.compare("NovaSenha1", after.password!)).toBe(true);
     expect(after.passwordChangedAt).not.toBeNull();
   });
 

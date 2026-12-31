@@ -11,12 +11,23 @@ async function main() {
   // Clean up existing data
   await prisma.notification.deleteMany();
   await prisma.appointment.deleteMany();
+  await prisma.timeOff.deleteMany();
+  await prisma.service.deleteMany();
+  await prisma.auditLog.deleteMany();
   await prisma.patient.deleteMany();
   await prisma.dentist.deleteMany();
 
   await prisma.user.deleteMany();
 
   const hashedPassword = await bcrypt.hash("password123", 12);
+
+  await prisma.service.createMany({
+    data: [
+      { name: "Avaliação", durationMinutes: 30 },
+      { name: "Limpeza", durationMinutes: 60, priceCents: 18000 },
+      { name: "Tratamento de canal", durationMinutes: 90 },
+    ],
+  });
 
   // Admin
   await prisma.user.create({

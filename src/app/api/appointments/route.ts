@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { audit } from "@/lib/audit";
+import { APPOINTMENT_INCLUDE } from "@/modules/appointments/include";
 import { dateToDb, timeToDb } from "@/lib/clinic-time";
 import {
   assertNoClash,
@@ -8,11 +10,6 @@ import {
   lockCalendar,
 } from "@/modules/appointments/booking";
 import { requireAuth } from "@/lib/auth-helpers";
-
-const APPOINTMENT_INCLUDE = {
-  patient: { include: { user: { select: { id: true, name: true, email: true } } } },
-  dentist: { include: { user: { select: { id: true, name: true, email: true } } } },
-};
 
 export async function GET(req: NextRequest) {
   const { session, error } = await requireAuth();
@@ -49,7 +46,7 @@ export async function GET(req: NextRequest) {
   if (date) {
     const start = new Date(date);
     const end = new Date(date);
-    end.setDate(end.getDate() + 1);
+    end.setUTCDate(end.getUTCDate() + 1);
     where.date = { gte: start, lt: end };
   } else if (from || to) {
     where.date = {
@@ -58,8 +55,8 @@ export async function GET(req: NextRequest) {
     };
   } else if (month) {
     const [year, monthNum] = month.split("-").map(Number);
-    const start = new Date(year, monthNum - 1, 1);
-    const end = new Date(year, monthNum, 1);
+    const start = new Date(Date.UTC(year, monthNum - 1, 1));
+    const end = new Date(Date.UTC(year, monthNum, 1));
     where.date = { gte: start, lt: end };
   }
 
@@ -78,7 +75,13 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const { patientId, dentistId, date, startTime, endTime, notes } = body;
+    const { patientId, dentistId, date, startTime, endTime, notes, serviceId } = body;
+    if (
+      [patientId, dentistId].some((id) => typeof id !== "string") ||
+      [notes, serviceId].some((v) => v != null && typeof v !== "string")
+    ) {
+      return NextResponse.json({ error: "Dados inválidos." }, { status: 400 });
+    }
 
     if (!patientId || !dentistId || !date || !startTime || !endTime) {
       return NextResponse.json({ error: "Campos obrigatórios ausentes." }, { status: 400 });
@@ -102,7 +105,10 @@ export async function POST(req: NextRequest) {
       }
       await assertValidTime(tx, place, byPatient);
       await assertNoClash(tx, place);
-      return tx.appointment.create({
+      if (serviceId && !(await tx.service.findFirst({ where: { id: serviceId, active: true } }))) {
+        throw new BookingError("Serviço não encontrado.", 404);
+      }
+      const created = await tx.appointment.create({
         data: {
           patientId,
           dentistId,
@@ -110,10 +116,13 @@ export async function POST(req: NextRequest) {
           startTime: timeToDb(startTime),
           endTime: timeToDb(endTime),
           notes,
+          serviceId: serviceId || null,
           status: "REQUESTED",
         },
         include: APPOINTMENT_INCLUDE,
       });
+      await audit(tx, session!.user.id, "create", "appointment", created.id);
+      return created;
     });
 
     return NextResponse.json(appointment, { status: 201 });

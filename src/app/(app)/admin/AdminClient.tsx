@@ -2,12 +2,15 @@
 
 import { useState, useEffect } from "react";
 import type { Role } from "@/generated/prisma/client";
+import { toast } from "sonner";
+import { errorMessage } from "@/lib/api-error";
 import type { WorkingHour } from "@/types";
+import { ServicesTab, TimeOffTab } from "./ClinicSettings";
 
 interface UserRow {
   id: string;
   name: string;
-  email: string;
+  email: string | null;
   role: Role;
   active: boolean;
   createdAt: string;
@@ -37,7 +40,24 @@ const DAYS: { value: WorkingHour["day"]; label: string }[] = [
   { value: "SUNDAY", label: "Domingo" },
 ];
 
-type Tab = "users" | "dentists";
+const TABS = {
+  users: "Usuários",
+  dentists: "Dentistas",
+  services: "Serviços",
+  timeOff: "Folgas",
+};
+type Tab = keyof typeof TABS;
+
+/** Sends a change and tells the person when it was refused. */
+async function patch(url: string, body: object): Promise<boolean> {
+  const res = await fetch(url, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) toast.error(await errorMessage(res, "Não foi possível salvar."));
+  return res.ok;
+}
 
 export function AdminClient() {
   const [tab, setTab] = useState<Tab>("users");
@@ -48,7 +68,7 @@ export function AdminClient() {
 
   // User form state
   const [showUserForm, setShowUserForm] = useState(false);
-  const [userForm, setUserForm] = useState({ name: "", email: "", password: "", role: "PATIENT" as Role });
+  const [userForm, setUserForm] = useState({ name: "", email: "", password: "", role: "RECEPTIONIST" as Role });
   const [userFormError, setUserFormError] = useState("");
   const [userFormLoading, setUserFormLoading] = useState(false);
 
@@ -70,7 +90,7 @@ export function AdminClient() {
   }
 
   useEffect(() => { fetchUsers(); }, []);
-  useEffect(() => { if (tab === "dentists") fetchDentists(); }, [tab]);
+  useEffect(() => { if (tab === "dentists" || tab === "timeOff") fetchDentists(); }, [tab]);
 
   async function handleCreateUser(e: React.FormEvent) {
     e.preventDefault();
@@ -88,35 +108,24 @@ export function AdminClient() {
       return;
     }
     setShowUserForm(false);
-    setUserForm({ name: "", email: "", password: "", role: "PATIENT" });
+    setUserForm({ name: "", email: "", password: "", role: "RECEPTIONIST" });
     fetchUsers();
     setUserFormLoading(false);
   }
 
   async function toggleActive(user: UserRow) {
-    await fetch(`/api/users/${user.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ active: !user.active }),
-    });
+    await patch(`/api/users/${user.id}`, { active: !user.active });
     fetchUsers();
   }
 
   async function changeRole(userId: string, role: Role) {
-    await fetch(`/api/users/${userId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ role }),
-    });
+    await patch(`/api/users/${userId}`, { role });
     fetchUsers();
   }
 
   async function saveDentist(dentist: DentistRow) {
-    await fetch(`/api/dentists/${dentist.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ specialty: dentist.specialty, workingHours: dentist.workingHours }),
-    });
+    const { specialty, workingHours } = dentist;
+    if (!(await patch(`/api/dentists/${dentist.id}`, { specialty, workingHours }))) return;
     setEditingDentist(null);
     fetchDentists();
   }
@@ -147,7 +156,7 @@ export function AdminClient() {
 
       {/* Tabs */}
       <div className="flex border-b border-gray-200 gap-1">
-        {(["users", "dentists"] as Tab[]).map((t) => (
+        {(Object.keys(TABS) as Tab[]).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
@@ -157,7 +166,7 @@ export function AdminClient() {
                 : "border-transparent text-gray-500 hover:text-gray-700"
             }`}
           >
-            {t === "users" ? "Usuários" : "Dentistas"}
+            {TABS[t]}
           </button>
         ))}
       </div>
@@ -195,11 +204,11 @@ export function AdminClient() {
                 />
                 <input
                   type="password"
-                  placeholder="Senha (mín. 6 caracteres)"
+                  placeholder="Senha (8+, com maiúscula e número)"
                   value={userForm.password}
                   onChange={(e) => setUserForm((f) => ({ ...f, password: e.target.value }))}
                   required
-                  minLength={6}
+                  minLength={8}
                   className="px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
                 <select
@@ -207,7 +216,7 @@ export function AdminClient() {
                   onChange={(e) => setUserForm((f) => ({ ...f, role: e.target.value as Role }))}
                   className="px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
                 >
-                  {(["ADMIN", "DENTIST", "RECEPTIONIST", "PATIENT"] as Role[]).map((r) => (
+                  {(["ADMIN", "DENTIST", "RECEPTIONIST"] as Role[]).map((r) => (
                     <option key={r} value={r}>{ROLE_LABELS[r]}</option>
                   ))}
                 </select>
@@ -239,7 +248,7 @@ export function AdminClient() {
                   {users.map((user) => (
                     <tr key={user.id} className="border-b border-gray-100 hover:bg-gray-50">
                       <td className="px-6 py-3 font-medium text-gray-900">{user.name}</td>
-                      <td className="px-6 py-3 text-gray-500">{user.email}</td>
+                      <td className="px-6 py-3 text-gray-500">{user.email ?? "—"}</td>
                       <td className="px-6 py-3">
                         <select
                           value={user.role}
@@ -269,6 +278,9 @@ export function AdminClient() {
           )}
         </div>
       )}
+
+      {tab === "services" && <ServicesTab />}
+      {tab === "timeOff" && <TimeOffTab dentists={dentists} />}
 
       {/* Dentists tab */}
       {tab === "dentists" && (

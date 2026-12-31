@@ -104,7 +104,10 @@ export async function POST(req: NextRequest) {
     } catch (err) {
       // Without the email the account could never be used, so let them try again
       console.error("[register] verification email", err);
-      await prisma.user.delete({ where: { id: user.id } });
+      await prisma.$transaction([
+        prisma.patient.delete({ where: { userId: user.id } }),
+        prisma.user.delete({ where: { id: user.id } }),
+      ]);
       return NextResponse.json(
         { error: "Não foi possível enviar o email de confirmação. Tente novamente." },
         { status: 502 },
