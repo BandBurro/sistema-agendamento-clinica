@@ -1,8 +1,16 @@
 import type { SchedulingPort } from "@/modules/assistant/contract";
-import { createInternalConnector } from "./internal";
+import { createInternalConnector, type InternalConnectorOptions } from "./internal";
 
 /** The scheduling system this deployment talks to. */
-export function schedulingPort(): SchedulingPort {
+export const schedulingPort = (): SchedulingPort => internalScheduling();
+
+/**
+ * This app's own calendar, with the clinic's settings. The patient portal uses
+ * it too, so the website and WhatsApp follow the same rules.
+ */
+export function internalScheduling(
+  overrides: Partial<InternalConnectorOptions> = {}
+): SchedulingPort {
   const slotMinutes = Number(process.env.ASSISTANT_SLOT_MINUTES || 60);
   if (!Number.isInteger(slotMinutes) || slotMinutes < 5 || slotMinutes > 480) {
     throw new Error("ASSISTANT_SLOT_MINUTES must be a whole number from 5 to 480");
@@ -19,5 +27,6 @@ export function schedulingPort(): SchedulingPort {
     maxUpcoming: 3,
     changeNoticeMinutes: noticeHours * 60,
     closedDates: (process.env.ASSISTANT_CLOSED_DATES ?? "").split(",").map((d) => d.trim()),
+    ...overrides,
   });
 }

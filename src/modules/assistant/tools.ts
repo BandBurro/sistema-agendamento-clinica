@@ -470,7 +470,9 @@ export const TOOLS = {
         });
       } catch (err) {
         if (err instanceof SchedulingError && err.code === "FORBIDDEN") {
-          throw new ToolError("Esta consulta ainda aguarda a aprovação da clínica.");
+          throw new ToolError(
+            "Só é possível confirmar presença em consulta já aprovada pela clínica e que ainda não terminou."
+          );
         }
         throw err;
       }

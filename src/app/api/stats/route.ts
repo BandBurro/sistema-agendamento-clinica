@@ -1,63 +1,30 @@
 import { NextResponse } from "next/server";
+import { addDays, clinicToday, dateFromDb, dateToDb, mondayOf } from "@/lib/clinic-time";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-helpers";
 
 export async function GET() {
-  const { session, error } = await requireAuth(["ADMIN", "RECEPTIONIST"]);
+  const { error } = await requireAuth(["ADMIN", "RECEPTIONIST"]);
   if (error) return error;
 
-  const role = session!.user.role;
-  const userId = session!.user.id;
-
-  // Build base where clause for role scoping
-  const baseWhere: Record<string, unknown> = {};
-  if (role === "DENTIST") {
-    const dentist = await prisma.dentist.findUnique({ where: { userId } });
-    if (dentist) baseWhere.dentistId = dentist.id;
-  }
-
-  const now = new Date();
-  now.setHours(0, 0, 0, 0);
-
-  // Current week: Mon–Sun
-  const currentWeekStart = new Date(now);
-  const day = currentWeekStart.getDay();
-  const diffToMonday = day === 0 ? -6 : 1 - day;
-  currentWeekStart.setDate(currentWeekStart.getDate() + diffToMonday);
-  const currentWeekEnd = new Date(currentWeekStart);
-  currentWeekEnd.setDate(currentWeekEnd.getDate() + 7);
-
-  // Previous week
-  const prevWeekStart = new Date(currentWeekStart);
-  prevWeekStart.setDate(prevWeekStart.getDate() - 7);
-  const prevWeekEnd = new Date(currentWeekStart);
-
-  // Last 7 days (for sparkline — today inclusive going back)
-  const last7Start = new Date(now);
-  last7Start.setDate(last7Start.getDate() - 6);
-  const last7End = new Date(now);
-  last7End.setDate(last7End.getDate() + 1);
+  const today = clinicToday();
+  const monday = mondayOf(today);
+  const currentWeek = { gte: dateToDb(monday), lt: dateToDb(addDays(monday, 7)) };
+  const previousWeek = { gte: dateToDb(addDays(monday, -7)), lt: dateToDb(monday) };
+  // Today and the six days before it
+  const last7Days = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
 
   // ── 1. Raw appointments for the last 7 days ──────────────────────────────
   const last7Appts = await prisma.appointment.findMany({
     where: {
-      ...baseWhere,
-      date: { gte: last7Start, lt: last7End },
+      date: { gte: dateToDb(last7Days[0]), lte: dateToDb(today) },
     },
     select: { date: true, status: true, dentistId: true },
   });
 
   // ── 2. Volume by day (sparkline) ─────────────────────────────────────────
-  const dayMap: Record<string, number> = {};
-  for (let i = 0; i < 7; i++) {
-    const d = new Date(last7Start);
-    d.setDate(d.getDate() + i);
-    dayMap[d.toISOString().slice(0, 10)] = 0;
-  }
-  for (const appt of last7Appts) {
-    const key = new Date(appt.date).toISOString().slice(0, 10);
-    if (key in dayMap) dayMap[key]++;
-  }
+  const dayMap: Record<string, number> = Object.fromEntries(last7Days.map((d) => [d, 0]));
+  for (const appt of last7Appts) dayMap[dateFromDb(appt.date)]++;
   const volumeByDay = Object.entries(dayMap).map(([date, count]) => ({
     date,
     count,
@@ -66,8 +33,7 @@ export async function GET() {
   // ── 3. Status breakdown (donut) — current week ───────────────────────────
   const currentWeekAppts = await prisma.appointment.findMany({
     where: {
-      ...baseWhere,
-      date: { gte: currentWeekStart, lt: currentWeekEnd },
+      date: currentWeek,
     },
     select: { status: true },
   });
@@ -87,8 +53,7 @@ export async function GET() {
   // ── 4. Per-dentist workload — current week ───────────────────────────────
   const dentistAppts = await prisma.appointment.findMany({
     where: {
-      ...baseWhere,
-      date: { gte: currentWeekStart, lt: currentWeekEnd },
+      date: currentWeek,
       status: { notIn: ["CANCELLED"] },
     },
     select: {
@@ -112,17 +77,14 @@ export async function GET() {
   // ── 5. Trend — current week vs prev week ────────────────────────────────
   const [currTotal, prevTotal] = await Promise.all([
     prisma.appointment.count({
-      where: { ...baseWhere, date: { gte: currentWeekStart, lt: currentWeekEnd } },
+      where: { date: currentWeek },
     }),
     prisma.appointment.count({
-      where: { ...baseWhere, date: { gte: prevWeekStart, lt: prevWeekEnd } },
+      where: { date: previousWeek },
     }),
   ]);
 
-  const trendPct =
-    prevTotal === 0
-      ? null
-      : Math.round(((currTotal - prevTotal) / prevTotal) * 100);
+  const trendPct = prevTotal === 0 ? null : Math.round(((currTotal - prevTotal) / prevTotal) * 100);
 
   return NextResponse.json({
     volumeByDay,

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useCallback, useEffect } from "react";
-import { useServerTime } from "@/hooks/useServerTime";
+import { useClinicNow } from "@/hooks/useClinicNow";
 import { getAppointmentDateTime } from "@/lib/time";
 import {
   DndContext,
@@ -36,7 +36,7 @@ interface Props {
 }
 
 export function KanbanBoard({ dentists }: Props) {
-  const now = useServerTime();
+  const now = useClinicNow();
   const [appointments, setAppointments] = useState<AppointmentWithRelations[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeId, setActiveId] = useState<string | null>(null);

@@ -53,6 +53,8 @@ export interface InternalConnectorOptions {
   closedDates?: string[];
   /** Upcoming appointments a patient may book through the assistant. Ones made by staff don't count. */
   maxUpcoming: number;
+  /** Where the patient is. Shown to staff in the appointment's notes and the history. */
+  channel?: { name: string; actorId?: string };
   /** Shortest time before an appointment that the patient may still change it. */
   changeNoticeMinutes?: number;
   now?: () => Date;
@@ -117,6 +119,9 @@ async function guarded<T>(work: () => Promise<T>): Promise<T> {
 
 export function createInternalConnector(options: InternalConnectorOptions): SchedulingPort {
   const now = options.now ?? (() => new Date());
+  const channel = options.channel?.name ?? "WhatsApp";
+  const actorId = options.channel?.actorId ?? null;
+  const via = channel.toLowerCase();
 
   /** First bookable minute, which may fall on the next day. */
   function earliest() {
@@ -250,7 +255,7 @@ export function createInternalConnector(options: InternalConnectorOptions): Sche
             select: { name: true, patient: { select: { id: true } } },
           });
           const id = user.patient!.id;
-          await audit(tx, null, "create", "patient", id, { via: "whatsapp" });
+          await audit(tx, actorId, "create", "patient", id, { via });
           return { id, name: user.name };
         });
       }),
@@ -344,12 +349,12 @@ export function createInternalConnector(options: InternalConnectorOptions): Sche
               startTime: timeToDb(input.start),
               endTime: timeToDb(input.end),
               status: options.booking === "confirmed" ? "SCHEDULED" : "REQUESTED",
-              notes: input.note ? `[WhatsApp] ${input.note}` : "[WhatsApp]",
+              notes: `[${channel}] ${input.note ?? ""}`.trim(),
               idempotencyKey: input.idempotencyKey,
             },
             include: APPOINTMENT_INCLUDE,
           });
-          await audit(tx, null, "create", "appointment", created.id, { via: "whatsapp" });
+          await audit(tx, actorId, "create", "appointment", created.id, { via });
           return toAppointment(created);
         });
       }),
@@ -417,8 +422,8 @@ export function createInternalConnector(options: InternalConnectorOptions): Sche
             include: APPOINTMENT_INCLUDE,
           });
           await dropWaitingNews(tx, before.id);
-          await audit(tx, null, "update", "appointment", before.id, {
-            via: "whatsapp",
+          await audit(tx, actorId, "update", "appointment", before.id, {
+            via,
             from: `${from.date} ${from.start}`,
             to: `${input.date} ${input.start}`,
           });
@@ -433,7 +438,7 @@ export function createInternalConnector(options: InternalConnectorOptions): Sche
           const before = await loadOwn(tx, input.appointmentId, input.patientId);
           if (before.status === "CANCELLED") return toAppointment(before);
           assertChangeable(before);
-          const reason = `[WhatsApp] Cancelada pelo paciente${input.reason ? `: ${input.reason}` : ""}`;
+          const reason = `[${channel}] Cancelada pelo paciente${input.reason ? `: ${input.reason}` : ""}`;
           const updated = await tx.appointment.update({
             where: { id: before.id },
             data: {
@@ -443,8 +448,8 @@ export function createInternalConnector(options: InternalConnectorOptions): Sche
             include: APPOINTMENT_INCLUDE,
           });
           await dropWaitingNews(tx, before.id);
-          await audit(tx, null, "update", "appointment", before.id, {
-            via: "whatsapp",
+          await audit(tx, actorId, "update", "appointment", before.id, {
+            via,
             status: [before.status, "CANCELLED"],
           });
           return toAppointment(updated);
@@ -470,8 +475,8 @@ export function createInternalConnector(options: InternalConnectorOptions): Sche
             data: { attendanceConfirmedAt: now() },
             include: APPOINTMENT_INCLUDE,
           });
-          await audit(tx, null, "update", "appointment", before.id, {
-            via: "whatsapp",
+          await audit(tx, actorId, "update", "appointment", before.id, {
+            via,
             attendance: true,
           });
           return toAppointment(updated);

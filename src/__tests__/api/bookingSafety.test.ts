@@ -140,11 +140,9 @@ const timeOf = async (id: string) =>
       expect(await prisma.appointment.count({ where: { patientId } })).toBe(0);
     });
 
-    it("applies the same checks to patients in the portal", async () => {
-      await existing("09:00", "10:00");
+    it("sends patients to the portal, which has their rules", async () => {
       as("PATIENT", patientUserId);
-      expect((await post(at("09:00", "10:00"))).status).toBe(409);
-      expect((await post(at("10:00", "11:00"))).status).toBe(201);
+      expect((await post(at("10:00", "11:00"))).status).toBe(403);
     });
 
     it("lets one of several simultaneous bookings win", async () => {

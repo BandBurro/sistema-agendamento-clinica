@@ -1,5 +1,6 @@
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
+import { addDays, clinicToday, dateToDb } from "@/lib/clinic-time";
 import { prisma } from "@/lib/prisma";
 import { DashboardClient } from "./DashboardClient";
 
@@ -27,19 +28,16 @@ export default async function DashboardPage() {
     if (patient) statsWhere.patientId = patient.id;
   }
 
-  const todayStart = new Date();
-  todayStart.setHours(0, 0, 0, 0);
-  const todayEnd = new Date(todayStart);
-  todayEnd.setDate(todayEnd.getDate() + 1);
-  const weekEnd = new Date(todayStart);
-  weekEnd.setDate(weekEnd.getDate() + 7);
+  const today = clinicToday();
+  const todayInDb = dateToDb(today);
+  const weekEnd = dateToDb(addDays(today, 7));
 
   const [apptToday, apptWeek, apptPending, totalPatients] = await Promise.all([
     prisma.appointment.count({
-      where: { ...statsWhere, date: { gte: todayStart, lt: todayEnd } },
+      where: { ...statsWhere, date: todayInDb },
     }),
     prisma.appointment.count({
-      where: { ...statsWhere, date: { gte: todayStart, lt: weekEnd } },
+      where: { ...statsWhere, date: { gte: todayInDb, lt: weekEnd } },
     }),
     prisma.appointment.count({
       where: { ...statsWhere, status: "REQUESTED" },

@@ -1,23 +1,23 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import type { Slot } from "@/modules/assistant/contract";
 import type { DentistWithUser } from "@/types";
+import { SlotPicker } from "./SlotPicker";
 
 interface Props {
-  patientId: string;
   onCreated: () => void;
 }
 
-export function RequestAppointmentForm({ patientId, onCreated }: Props) {
+export function RequestAppointmentForm({ onCreated }: Props) {
   const [dentists, setDentists] = useState<DentistWithUser[]>([]);
   const [dentistId, setDentistId] = useState("");
-  const [date, setDate] = useState("");
-  const [startTime, setStartTime] = useState("");
-  const [endTime, setEndTime] = useState("");
+  const [slot, setSlot] = useState<Slot | null>(null);
+  // Sending the same request twice must not book twice
+  const [requestId] = useState(() => crypto.randomUUID());
   const [notes, setNotes] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState(false);
 
   useEffect(() => {
     fetch("/api/dentists")
@@ -27,14 +27,22 @@ export function RequestAppointmentForm({ patientId, onCreated }: Props) {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!slot) return setError("Escolha um horário.");
     setError("");
     setLoading(true);
 
     try {
-      const res = await fetch("/api/appointments", {
+      const res = await fetch("/api/portal/appointments", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ patientId, dentistId, date, startTime, endTime, notes }),
+        body: JSON.stringify({
+          dentistId,
+          date: slot.date,
+          start: slot.start,
+          end: slot.end,
+          notes,
+          requestId,
+        }),
       });
 
       if (!res.ok) {
@@ -43,14 +51,7 @@ export function RequestAppointmentForm({ patientId, onCreated }: Props) {
         return;
       }
 
-      setSuccess(true);
-      setDentistId("");
-      setDate("");
-      setStartTime("");
-      setEndTime("");
-      setNotes("");
       onCreated();
-      setTimeout(() => setSuccess(false), 3000);
     } catch {
       setError("Erro de conexão.");
     } finally {
@@ -58,20 +59,16 @@ export function RequestAppointmentForm({ patientId, onCreated }: Props) {
     }
   }
 
-  // Generate available time slots
-  const TIME_SLOTS = Array.from({ length: 21 }, (_, i) => {
-    const hour = Math.floor(i / 2) + 8;
-    const min = i % 2 === 0 ? "00" : "30";
-    return `${String(hour).padStart(2, "0")}:${min}`;
-  });
-
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1.5">Dentista</label>
         <select
           value={dentistId}
-          onChange={(e) => setDentistId(e.target.value)}
+          onChange={(e) => {
+            setDentistId(e.target.value);
+            setSlot(null);
+          }}
           required
           className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
         >
@@ -84,52 +81,7 @@ export function RequestAppointmentForm({ patientId, onCreated }: Props) {
         </select>
       </div>
 
-      <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1.5">Data preferida</label>
-        <input
-          type="date"
-          value={date}
-          onChange={(e) => setDate(e.target.value)}
-          required
-          min={new Date().toISOString().split("T")[0]}
-          className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-        />
-      </div>
-
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1.5">Início</label>
-          <select
-            value={startTime}
-            onChange={(e) => setStartTime(e.target.value)}
-            required
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
-          >
-            <option value="">Horário</option>
-            {TIME_SLOTS.slice(0, -1).map((t) => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1.5">Fim</label>
-          <select
-            value={endTime}
-            onChange={(e) => setEndTime(e.target.value)}
-            required
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
-          >
-            <option value="">Horário</option>
-            {TIME_SLOTS.filter((t) => t > startTime).map((t) => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
+      {dentistId && <SlotPicker dentistId={dentistId} value={slot} onChange={setSlot} />}
 
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1.5">
@@ -149,15 +101,9 @@ export function RequestAppointmentForm({ patientId, onCreated }: Props) {
           {error}
         </p>
       )}
-      {success && (
-        <p className="text-sm text-green-700 bg-green-50 border border-green-200 rounded-lg px-3 py-2">
-          ✓ Solicitação enviada! Aguarde a confirmação da recepção.
-        </p>
-      )}
-
       <button
         type="submit"
-        disabled={loading}
+        disabled={loading || !slot}
         className="w-full bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white font-medium py-2.5 rounded-lg text-sm transition-colors"
       >
         {loading ? "Enviando..." : "Solicitar Agendamento"}

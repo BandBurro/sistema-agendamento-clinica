@@ -1,9 +1,10 @@
 "use client";
 
+import { clinicToday } from "@/lib/clinic-time";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { format, parseISO, isToday } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { useServerTime } from "@/hooks/useServerTime";
+import { useClinicNow } from "@/hooks/useClinicNow";
 import { getAppointmentDateTime, utcTimeToLocal } from "@/lib/time";
 import { useRouter, useSearchParams } from "next/navigation";
 import { STATUS_BG_SOLID, STATUS_LABELS } from "@/types";
@@ -83,14 +84,14 @@ type DayViewGhost = {
 export function DayView({ dentists, role }: Props) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const dateParam = searchParams.get("date") ?? format(new Date(), "yyyy-MM-dd");
+  const dateParam = searchParams.get("date") ?? clinicToday();
 
   const [appointments, setAppointments] = useState<AppointmentWithRelations[]>([]);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<AppointmentWithRelations | null>(null);
   const [newApptPrefill, setNewApptPrefill] = useState<NewApptPrefill | null>(null);
 
-  const now = useServerTime();
+  const now = useClinicNow();
   const isViewingToday = isToday(parseISO(dateParam));
   const nowY = (() => {
     const h = now.getUTCHours() + now.getUTCMinutes() / 60;
@@ -330,7 +331,7 @@ export function DayView({ dentists, role }: Props) {
           <button onClick={() => navigateDay(1)} className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500">›</button>
         </div>
         <button
-          onClick={() => router.push(`/day?date=${format(new Date(), "yyyy-MM-dd")}`)}
+          onClick={() => router.push(`/day?date=${clinicToday()}`)}
           className="text-sm text-indigo-600 hover:underline"
         >
           Hoje

@@ -35,7 +35,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 }
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  // Patients request appointments but never edit them
+  // Patients change theirs through /api/portal/appointments
   const { session, error } = await requireAuth(["ADMIN", "RECEPTIONIST", "DENTIST"]);
   if (error) return error;
 
@@ -100,7 +100,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       const moved =
         place.date !== current.date || place.start !== current.start || place.end !== current.end;
 
-      if (moved) await assertValidTime(tx, place, false);
+      if (moved) await assertValidTime(tx, place);
       // Moving, or bringing back a cancelled appointment, needs the time to be free
       if (moved || (existing.status === "CANCELLED" && status === "REQUESTED")) {
         await assertNoClash(tx, place);

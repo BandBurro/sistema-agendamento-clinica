@@ -1,9 +1,9 @@
 "use client";
 
+import { clinicToday } from "@/lib/clinic-time";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { format } from "date-fns";
 import type { Role } from "@/generated/prisma/client";
 import type { DentistWithUser } from "@/types";
 import { NewPatientModal } from "./NewPatientModal";
@@ -146,7 +146,7 @@ export function Sidebar({ role }: Props) {
           dentists={dentists}
           prefill={{
             dentistId: dentists[0].id,
-            date: format(new Date(), "yyyy-MM-dd"),
+            date: clinicToday(),
             startTime: "09:00",
             endTime: "10:00",
           }}
