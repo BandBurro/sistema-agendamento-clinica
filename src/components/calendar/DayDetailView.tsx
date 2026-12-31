@@ -7,7 +7,7 @@ import { motion } from "framer-motion";
 import type { AppointmentWithRelations } from "@/types";
 import type { AppointmentStatus } from "@/generated/prisma/client";
 import { useServerTime } from "@/hooks/useServerTime";
-import { getAppointmentDateTime } from "@/lib/time";
+import { getAppointmentDateTime, utcTimeToLocal } from "@/lib/time";
 
 const START_HOUR = 7;
 const END_HOUR = 21;
@@ -57,8 +57,8 @@ function yToTime(y: number) {
 }
 
 function getBlockPosition(appt: AppointmentWithRelations) {
-  const start = new Date(appt.startTime);
-  const end   = new Date(appt.endTime);
+  const start = utcTimeToLocal(appt.startTime);
+  const end   = utcTimeToLocal(appt.endTime);
   const startMins = start.getHours() * 60 + start.getMinutes() - START_HOUR * 60;
   const endMins   = end.getHours()   * 60 + end.getMinutes()   - START_HOUR * 60;
   return {
@@ -154,8 +154,8 @@ export function DayDetailView({
     if (!scrollEl) return;
     const contentY = getScrollY(scrollEl, e.clientY);
 
-    const start = new Date(appt.startTime);
-    const end = new Date(appt.endTime);
+    const start = utcTimeToLocal(appt.startTime);
+    const end = utcTimeToLocal(appt.endTime);
     const durationMinutes =
       (end.getHours() * 60 + end.getMinutes()) - (start.getHours() * 60 + start.getMinutes());
     const { top, height } = getBlockPosition(appt);
@@ -424,7 +424,7 @@ export function DayDetailView({
                       {appt.patient.user.name}
                     </p>
                     <p className="text-xs leading-snug opacity-60 whitespace-nowrap shrink-0">
-                      {format(new Date(appt.startTime), "HH:mm")}
+                      {format(utcTimeToLocal(appt.startTime), "HH:mm")}
                     </p>
                   </div>
                   {height >= 36 && (

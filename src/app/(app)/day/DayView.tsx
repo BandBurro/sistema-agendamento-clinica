@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { format, parseISO, isToday } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { useServerTime } from "@/hooks/useServerTime";
-import { getAppointmentDateTime } from "@/lib/time";
+import { getAppointmentDateTime, utcTimeToLocal } from "@/lib/time";
 import { useRouter, useSearchParams } from "next/navigation";
 import { STATUS_BG_SOLID, STATUS_LABELS } from "@/types";
 import type { AppointmentWithRelations, DentistWithUser } from "@/types";
@@ -199,8 +199,8 @@ export function DayView({ dentists, role }: Props) {
       apptId: appt.id,
       top: apptTop,
       height: durationMins * PX_PER_MIN,
-      startHHMM: format(new Date(appt.startTime), "HH:mm"),
-      endHHMM: format(new Date(appt.endTime), "HH:mm"),
+      startHHMM: format(utcTimeToLocal(appt.startTime), "HH:mm"),
+      endHHMM: format(utcTimeToLocal(appt.endTime), "HH:mm"),
     });
 
     setCursorStyle("grabbing");
@@ -276,8 +276,8 @@ export function DayView({ dentists, role }: Props) {
                 ? a
                 : {
                     ...a,
-                    startTime: new Date(`1970-01-01T${g.startHHMM}:00`) as unknown as Date,
-                    endTime: new Date(`1970-01-01T${g.endHHMM}:00`) as unknown as Date,
+                    startTime: new Date(`1970-01-01T${g.startHHMM}:00Z`) as unknown as Date,
+                    endTime: new Date(`1970-01-01T${g.endHHMM}:00Z`) as unknown as Date,
                   }
             )
           );
@@ -432,7 +432,7 @@ export function DayView({ dentists, role }: Props) {
                           <p className="text-xs font-medium truncate">{appt.patient.user.name}</p>
                           {height > 30 && (
                             <p className="text-xs opacity-80 truncate">
-                              {format(new Date(appt.startTime), "HH:mm")}–{format(new Date(appt.endTime), "HH:mm")}
+                              {format(utcTimeToLocal(appt.startTime), "HH:mm")}–{format(utcTimeToLocal(appt.endTime), "HH:mm")}
                             </p>
                           )}
                         </button>

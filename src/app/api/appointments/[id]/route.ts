@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { timeToDb } from "@/lib/clinic-time";
 import { requireAuth } from "@/lib/auth-helpers";
 import {
   sendAppointmentConfirmation,
@@ -74,8 +75,8 @@ export async function PATCH(
         ...(status && { status }),
         ...(notes !== undefined && { notes }),
         ...(date && { date: new Date(date) }),
-        ...(startTime && { startTime: new Date(`1970-01-01T${startTime}:00`) }),
-        ...(endTime && { endTime: new Date(`1970-01-01T${endTime}:00`) }),
+        ...(startTime && { startTime: timeToDb(startTime) }),
+        ...(endTime && { endTime: timeToDb(endTime) }),
       },
       include: APPOINTMENT_INCLUDE,
     });

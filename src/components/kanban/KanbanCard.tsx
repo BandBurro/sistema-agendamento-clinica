@@ -5,7 +5,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import type { AppointmentWithRelations } from "@/types";
-import { utcDateToLocal } from "@/lib/time";
+import { utcDateToLocal, utcTimeToLocal } from "@/lib/time";
 import type { AppointmentStatus } from "@/generated/prisma/client";
 
 interface Props {
@@ -68,7 +68,7 @@ export function KanbanCard({ appointment, onClick, isDragging = false, isPast = 
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
         </svg>
         <span className="text-xs text-gray-400">
-          {format(new Date(appointment.startTime), "HH:mm")}
+          {format(utcTimeToLocal(appointment.startTime), "HH:mm")}
         </span>
       </div>
 

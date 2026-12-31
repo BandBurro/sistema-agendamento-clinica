@@ -218,7 +218,7 @@ async function main() {
   const lastWeek  = new Date(today); lastWeek.setDate(today.getDate() - 7);
 
   function t(hhmm: string) {
-    return new Date(`1970-01-01T${hhmm}:00`);
+    return new Date(`1970-01-01T${hhmm}:00Z`);
   }
 
   await prisma.appointment.createMany({

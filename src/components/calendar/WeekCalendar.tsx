@@ -7,7 +7,7 @@ import { motion } from "framer-motion";
 import type { AppointmentWithRelations } from "@/types";
 import type { AppointmentStatus } from "@/generated/prisma/client";
 import { useServerTime } from "@/hooks/useServerTime";
-import { getAppointmentDateTime } from "@/lib/time";
+import { getAppointmentDateTime, utcTimeToLocal } from "@/lib/time";
 
 const START_HOUR = 7;
 const END_HOUR = 21;
@@ -139,8 +139,8 @@ export function WeekCalendar({
   }
 
   function getBlockPosition(appt: AppointmentWithRelations) {
-    const start = new Date(appt.startTime);
-    const end = new Date(appt.endTime);
+    const start = utcTimeToLocal(appt.startTime);
+    const end = utcTimeToLocal(appt.endTime);
     const startMins = start.getHours() * 60 + start.getMinutes() - START_HOUR * 60;
     const endMins   = end.getHours()   * 60 + end.getMinutes()   - START_HOUR * 60;
     return {
@@ -164,8 +164,8 @@ export function WeekCalendar({
     if (!scrollEl) return;
     const coords = getGridCoords(scrollEl, e.clientX, e.clientY, 7);
 
-    const start = new Date(appt.startTime);
-    const end = new Date(appt.endTime);
+    const start = utcTimeToLocal(appt.startTime);
+    const end = utcTimeToLocal(appt.endTime);
     const durationMinutes =
       (end.getHours() * 60 + end.getMinutes()) - (start.getHours() * 60 + start.getMinutes());
     const { top, height } = getBlockPosition(appt);
@@ -470,9 +470,9 @@ export function WeekCalendar({
                       </p>
                       {height >= 32 && (
                         <p className="text-xs leading-tight opacity-60 truncate">
-                          {format(new Date(appt.startTime), "HH:mm")}
+                          {format(utcTimeToLocal(appt.startTime), "HH:mm")}
                           {" – "}
-                          {format(new Date(appt.endTime), "HH:mm")}
+                          {format(utcTimeToLocal(appt.endTime), "HH:mm")}
                         </p>
                       )}
                     </motion.button>

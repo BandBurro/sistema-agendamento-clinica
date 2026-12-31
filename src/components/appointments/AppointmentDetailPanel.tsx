@@ -4,7 +4,7 @@ import { useState } from "react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { toast } from "sonner";
-import { utcDateToLocal } from "@/lib/time";
+import { utcDateToLocal, utcTimeToLocal } from "@/lib/time";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { STATUS_LABELS, VALID_TRANSITIONS } from "@/types";
@@ -20,7 +20,7 @@ interface Props {
 }
 
 function toTimeString(date: Date | string) {
-  const d = new Date(date);
+  const d = utcTimeToLocal(date);
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
@@ -141,9 +141,9 @@ export function AppointmentDetailPanel({
             <div>
               <p className="text-xs text-gray-400 uppercase tracking-wide mb-0.5">Horário</p>
               <p className="text-sm font-medium text-gray-800">
-                {format(new Date(appointment.startTime), "HH:mm")}
+                {format(utcTimeToLocal(appointment.startTime), "HH:mm")}
                 {" – "}
-                {format(new Date(appointment.endTime), "HH:mm")}
+                {format(utcTimeToLocal(appointment.endTime), "HH:mm")}
               </p>
             </div>
           </div>
