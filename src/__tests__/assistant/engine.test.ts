@@ -91,6 +91,30 @@ async function proposed(port: SchedulingPort) {
   return turn(port, scripted(FIND, PROPOSE, "Terça às 09:00 com Dr. Silva. Posso confirmar?"));
 }
 
+describe("specialties", () => {
+  const EYES = { id: "eyes", name: "Dra. Carla", specialty: "Optometria" };
+  const find = (specialty: string) => [
+    call("find_slots", { from: "2027-01-05", to: "2027-01-05", specialty }),
+  ];
+
+  it("searches only the professionals of the specialty asked for", async () => {
+    const port = fakePort({ listProfessionals: jest.fn(async () => [DENTIST, EYES]) });
+    await turn(port, scripted(find("optometria"), "Tenho terça às 09:00."));
+    expect(port.findSlots).toHaveBeenCalledTimes(1);
+    expect(port.findSlots).toHaveBeenCalledWith(
+      expect.objectContaining({ professionalId: "eyes" })
+    );
+  });
+
+  it("says so when the clinic does not have it, instead of searching everyone", async () => {
+    const port = fakePort();
+    const model = scripted(find("Cardiologia"), "Não temos cardiologia.");
+    await turn(port, model);
+    expect(port.findSlots).not.toHaveBeenCalled();
+    expect(model.lastResults()[0].isError).toBe(true);
+  });
+});
+
 describe("booking", () => {
   it("books what was proposed once the patient has answered", async () => {
     const port = fakePort();

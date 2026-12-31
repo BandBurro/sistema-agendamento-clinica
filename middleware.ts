@@ -10,6 +10,7 @@ const { auth } = NextAuth(authConfig);
 const roleAccess: Record<string, Role[]> = {
   "/admin": ["ADMIN"],
   "/kanban": ["ADMIN", "RECEPTIONIST"],
+  "/time-off": ["ADMIN", "RECEPTIONIST"],
   "/conversations": ["ADMIN", "RECEPTIONIST"],
   "/patients": ["ADMIN", "RECEPTIONIST", "DENTIST"],
   "/day": ["ADMIN", "RECEPTIONIST", "DENTIST"],
@@ -41,5 +42,5 @@ export default auth((req: NextRequest & { auth: { user?: { role?: string } } | n
 });
 
 export const config = {
-  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|login|register|verify-email|forgot-password|reset-password).*)"],
+  matcher: ["/((?!api|_next/static|_next/image|icon.svg|login|register|verify-email|forgot-password|reset-password).*)"],
 };

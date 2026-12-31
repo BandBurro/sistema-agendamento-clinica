@@ -158,7 +158,7 @@ export function NewPatientModal({ patientId, onClose, onCreated }: Props) {
                 onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                 required
                 placeholder="João da Silva"
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full px-3 py-2 border border-control rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
 
@@ -172,7 +172,7 @@ export function NewPatientModal({ patientId, onClose, onCreated }: Props) {
                 onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
                 placeholder="paciente@email.com"
                 disabled={hasLogin}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full px-3 py-2 border border-control rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
 
@@ -188,7 +188,7 @@ export function NewPatientModal({ patientId, onClose, onCreated }: Props) {
                 onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
                 minLength={8}
                 placeholder="8+ caracteres, com maiúscula e número"
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full px-3 py-2 border border-control rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
             )}
@@ -203,7 +203,7 @@ export function NewPatientModal({ patientId, onClose, onCreated }: Props) {
                 }
                 required
                 placeholder="(11) 99999-0000"
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full px-3 py-2 border border-control rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
 
@@ -214,7 +214,7 @@ export function NewPatientModal({ patientId, onClose, onCreated }: Props) {
                 value={form.dateOfBirth}
                 onChange={(e) => setForm((f) => ({ ...f, dateOfBirth: e.target.value }))}
                 required
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full px-3 py-2 border border-control rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
 
@@ -236,7 +236,7 @@ export function NewPatientModal({ patientId, onClose, onCreated }: Props) {
                   onBlur={handleCepBlur}
                   placeholder="01310-100"
                   maxLength={9}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full px-3 py-2 border border-control rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
                 {cepStatus === "loading" && (
                   <p className="mt-1 text-xs text-gray-400">Buscando endereço…</p>
@@ -255,7 +255,7 @@ export function NewPatientModal({ patientId, onClose, onCreated }: Props) {
                     type="text"
                     value={form.logradouro}
                     onChange={(e) => setForm((f) => ({ ...f, logradouro: e.target.value }))}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full px-3 py-2 border border-control rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
                 <div>
@@ -264,7 +264,7 @@ export function NewPatientModal({ patientId, onClose, onCreated }: Props) {
                     type="text"
                     value={form.numero}
                     onChange={(e) => setForm((f) => ({ ...f, numero: e.target.value }))}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full px-3 py-2 border border-control rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
               </div>
@@ -275,7 +275,7 @@ export function NewPatientModal({ patientId, onClose, onCreated }: Props) {
                   type="text"
                   value={form.complemento}
                   onChange={(e) => setForm((f) => ({ ...f, complemento: e.target.value }))}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full px-3 py-2 border border-control rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
 
@@ -285,7 +285,7 @@ export function NewPatientModal({ patientId, onClose, onCreated }: Props) {
                   type="text"
                   value={form.bairro}
                   onChange={(e) => setForm((f) => ({ ...f, bairro: e.target.value }))}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full px-3 py-2 border border-control rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
 
@@ -296,7 +296,7 @@ export function NewPatientModal({ patientId, onClose, onCreated }: Props) {
                     type="text"
                     value={form.cidade}
                     onChange={(e) => setForm((f) => ({ ...f, cidade: e.target.value }))}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full px-3 py-2 border border-control rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
                 <div>
@@ -307,7 +307,7 @@ export function NewPatientModal({ patientId, onClose, onCreated }: Props) {
                     onChange={(e) => setForm((f) => ({ ...f, uf: e.target.value.toUpperCase() }))}
                     maxLength={2}
                     placeholder="SP"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full px-3 py-2 border border-control rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
               </div>
@@ -322,7 +322,7 @@ export function NewPatientModal({ patientId, onClose, onCreated }: Props) {
                 onChange={(e) => setForm((f) => ({ ...f, medicalNotes: e.target.value }))}
                 rows={2}
                 placeholder="Alergias, condições relevantes..."
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
+                className="w-full px-3 py-2 border border-control rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
               />
             </div>
           </div>

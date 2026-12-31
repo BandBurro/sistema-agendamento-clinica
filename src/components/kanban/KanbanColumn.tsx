@@ -1,6 +1,8 @@
 "use client";
 
 import { useDroppable } from "@dnd-kit/core";
+import { StatusIcon } from "@/components/ui/StatusBadge";
+import { STATUS_STYLES } from "@/types";
 import type { AppointmentStatus } from "@/generated/prisma/client";
 import type { AppointmentWithRelations } from "@/types";
 
@@ -11,22 +13,6 @@ interface Props {
   onCardClick: (appt: AppointmentWithRelations) => void;
   children: React.ReactNode;
 }
-
-const STATUS_TOP: Record<AppointmentStatus, string> = {
-  REQUESTED: "bg-yellow-400",
-  SCHEDULED: "bg-blue-400",
-  IN_PROGRESS: "bg-purple-500",
-  COMPLETED: "bg-green-500",
-  CANCELLED: "bg-red-300",
-};
-
-const STATUS_COUNT_BG: Record<AppointmentStatus, string> = {
-  REQUESTED: "bg-yellow-100 text-yellow-700",
-  SCHEDULED: "bg-blue-100 text-blue-700",
-  IN_PROGRESS: "bg-purple-100 text-purple-700",
-  COMPLETED: "bg-green-100 text-green-700",
-  CANCELLED: "bg-red-100 text-red-600",
-};
 
 export function KanbanColumn({ status, label, appointments, children }: Props) {
   const { setNodeRef, isOver } = useDroppable({ id: status });
@@ -41,12 +27,15 @@ export function KanbanColumn({ status, label, appointments, children }: Props) {
       }`}
     >
       {/* Status top stripe */}
-      <div className={`h-1 rounded-t-2xl ${STATUS_TOP[status]}`} />
+      <div className={`h-1 rounded-t-2xl ${STATUS_STYLES[status].solid}`} />
 
       {/* Column header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
-        <p className="text-sm font-semibold text-gray-700">{label}</p>
-        <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${STATUS_COUNT_BG[status]}`}>
+        <p className="text-sm font-semibold text-gray-700 flex items-center gap-1.5">
+          <StatusIcon status={status} />
+          {label}
+        </p>
+        <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${STATUS_STYLES[status].soft}`}>
           {appointments.length}
         </span>
       </div>

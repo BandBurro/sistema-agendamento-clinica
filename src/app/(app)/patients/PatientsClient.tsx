@@ -50,6 +50,13 @@ function SearchIcon() {
   );
 }
 
+/** Columns left out where the table would not fit. Editing a patient shows the email. */
+const NARROW: Record<string, string> = {
+  Email: "hidden xl:table-cell",
+  "Última consulta": "hidden lg:table-cell",
+  Status: "hidden md:table-cell",
+};
+
 export function PatientsClient({ role, initial }: Props) {
   const [{ patients, total }, setResult] = useState(initial);
   const [search, setSearch] = useState("");
@@ -95,7 +102,7 @@ export function PatientsClient({ role, initial }: Props) {
   const pages = Math.max(1, Math.ceil(total / PER_PAGE));
 
   return (
-    <div className="h-full overflow-y-auto px-6 py-6 space-y-6">
+    <div className="h-full overflow-y-auto px-4 sm:px-6 py-6 space-y-6">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
@@ -129,7 +136,7 @@ export function PatientsClient({ role, initial }: Props) {
           placeholder="Buscar por nome, email ou telefone..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="w-full pl-9 pr-4 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
+          className="w-full pl-9 pr-4 py-2.5 border border-control rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
         />
       </div>
 
@@ -142,7 +149,7 @@ export function PatientsClient({ role, initial }: Props) {
                 {["Nome", "Email", "Telefone", "Última consulta", "Status", "Ações"].map((h) => (
                   <th
                     key={h}
-                    className="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase tracking-wide"
+                    className={`text-left px-4 py-3 text-xs font-medium text-gray-500 ${NARROW[h] ?? ""}`}
                   >
                     {h}
                   </th>
@@ -167,7 +174,7 @@ export function PatientsClient({ role, initial }: Props) {
                       className="border-b border-gray-100 hover:bg-gray-50 transition-colors"
                     >
                       {/* Nome com avatar */}
-                      <td className="px-6 py-3">
+                      <td className="px-4 py-3">
                         <div className="flex items-center gap-2.5">
                           <div className="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center shrink-0">
                             <span className="text-xs font-semibold text-indigo-700">
@@ -179,49 +186,53 @@ export function PatientsClient({ role, initial }: Props) {
                       </td>
 
                       {/* Email */}
-                      <td className="px-6 py-3 text-gray-500">{patient.user.email ?? "—"}</td>
+                      <td className="hidden xl:table-cell px-4 py-3 text-gray-500">
+                        {patient.user.email ?? "—"}
+                      </td>
 
                       {/* Telefone */}
-                      <td className="px-6 py-3 text-gray-500">{patient.phone || "—"}</td>
+                      <td className="px-4 py-3 text-gray-500">{patient.phone || "—"}</td>
 
                       {/* Última consulta */}
-                      <td className="px-6 py-3 text-gray-500">
+                      <td className="hidden lg:table-cell px-4 py-3 text-gray-500">
                         {lastAppt
                           ? format(utcDateToLocal(lastAppt.date), "dd/MM/yyyy", { locale: ptBR })
                           : "—"}
                       </td>
 
                       {/* Badge de status colorido */}
-                      <td className="px-6 py-3">
+                      <td className="hidden md:table-cell px-4 py-3">
                         {lastAppt ? <StatusBadge status={lastAppt.status} /> : <NoBadge />}
                       </td>
 
-                      <td className="px-6 py-3 whitespace-nowrap space-x-4">
-                        {canEdit && (
-                          <button
-                            onClick={() => setEditing(patient.id)}
-                            className="text-indigo-600 font-medium"
-                          >
-                            Editar
-                          </button>
-                        )}
-                        {role === "ADMIN" && (
-                          <>
-                            <a
-                              href={`/api/patients/${patient.id}/export`}
-                              download
+                      <td className="px-4 py-3">
+                        <div className="flex flex-col items-start gap-1.5 sm:flex-row sm:gap-4 whitespace-nowrap">
+                          {canEdit && (
+                            <button
+                              onClick={() => setEditing(patient.id)}
                               className="text-indigo-600 font-medium"
                             >
-                              Exportar
-                            </a>
-                            <button
-                              onClick={() => erase(patient)}
-                              className="text-red-600 font-medium"
-                            >
-                              Excluir dados
+                              Editar
                             </button>
-                          </>
-                        )}
+                          )}
+                          {role === "ADMIN" && (
+                            <>
+                              <a
+                                href={`/api/patients/${patient.id}/export`}
+                                download
+                                className="text-indigo-600 font-medium"
+                              >
+                                Exportar
+                              </a>
+                              <button
+                                onClick={() => erase(patient)}
+                                className="text-red-600 font-medium"
+                              >
+                                Excluir dados
+                              </button>
+                            </>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );

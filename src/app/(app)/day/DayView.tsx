@@ -7,8 +7,10 @@ import { ptBR } from "date-fns/locale";
 import { useClinicNow } from "@/hooks/useClinicNow";
 import { getAppointmentDateTime, utcTimeToLocal } from "@/lib/time";
 import { useRouter, useSearchParams } from "next/navigation";
-import { STATUS_BG_SOLID, STATUS_LABELS } from "@/types";
+import { STATUS_LABELS } from "@/types";
 import type { AppointmentWithRelations, DentistWithUser } from "@/types";
+import { StatusIcon } from "@/components/ui/StatusBadge";
+import { blockClass, laneStyle, layoutLanes } from "@/components/calendar/blocks";
 import type { AppointmentStatus, Role } from "@/generated/prisma/client";
 import { AppointmentModal } from "@/components/appointments/AppointmentModal";
 import { NewAppointmentModal } from "@/components/appointments/NewAppointmentModal";
@@ -321,11 +323,11 @@ export function DayView({ dentists, role }: Props) {
   const hours = Array.from({ length: TOTAL_HOURS + 1 }, (_, i) => CLINIC_START + i);
 
   return (
-    <div className="h-full overflow-y-auto px-6 py-6 space-y-4">
+    <div className="h-full overflow-y-auto px-4 sm:px-6 py-6 space-y-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           <button onClick={() => navigateDay(-1)} className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500">‹</button>
-          <h1 className="text-xl font-bold text-gray-900 capitalize">
+          <h1 className="text-xl font-bold text-gray-900 first-letter:uppercase">
             {format(parseISO(dateParam), "EEEE, d 'de' MMMM 'de' yyyy", { locale: ptBR })}
           </h1>
           <button onClick={() => navigateDay(1)} className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500">›</button>
@@ -351,7 +353,7 @@ export function DayView({ dentists, role }: Props) {
           <div className="flex">
             {/* Time axis */}
             <div className="w-14 shrink-0 border-r border-gray-200">
-              <div className="h-10 border-b border-gray-200" />
+              <div className="h-12 border-b border-gray-200" />
               {hours.map((h) => (
                 <div key={h} className="relative" style={{ height: SLOT_HEIGHT }}>
                   <span className="absolute -top-2.5 right-2 text-xs text-gray-400">
@@ -364,14 +366,16 @@ export function DayView({ dentists, role }: Props) {
             {/* Dentist columns */}
             {dentists.map((dentist) => {
               const dentistAppts = appointments.filter((a) => a.dentistId === dentist.id);
+              const lanes = layoutLanes(dentistAppts);
               const isGhostColumn = ghost?.dentistId === dentist.id;
 
               return (
                 <div key={dentist.id} className="flex-1 min-w-[160px] border-r border-gray-200 last:border-r-0">
-                  <div className="h-10 border-b border-gray-200 flex items-center justify-center px-2">
+                  <div className="h-12 border-b border-gray-200 flex flex-col items-center justify-center px-2">
                     <span className="text-xs font-medium text-gray-700 truncate text-center">
                       {dentist.user.name}
                     </span>
+                    <span className="text-xs text-gray-500 truncate">{dentist.specialty}</span>
                   </div>
 
                   <div
@@ -416,8 +420,8 @@ export function DayView({ dentists, role }: Props) {
                     {dentistAppts.map((appt) => {
                       const top = timeToY(appt.startTime);
                       const height = heightFor(appt.startTime, appt.endTime);
-                      const colorClass = STATUS_BG_SOLID[appt.status as AppointmentStatus];
-                      const isPast = getAppointmentDateTime(appt.date, appt.startTime) < now;
+                      const colorClass = blockClass(appt.status as AppointmentStatus);
+                      const isPast = getAppointmentDateTime(appt.date, appt.endTime) < now;
                       const isBeingDragged =
                         ghost?.kind === "reschedule" && ghost.dentistId === dentist.id &&
                         ghost.apptId === appt.id;
@@ -428,15 +432,18 @@ export function DayView({ dentists, role }: Props) {
                           data-appt="true"
                           onMouseDown={canCreate ? (e) => handleApptMouseDown(e, appt) : undefined}
                           onClick={!canCreate ? (e) => { e.stopPropagation(); setSelected(appt); } : undefined}
-                          className={`absolute left-1 right-1 rounded-md text-white text-left px-2 py-1 overflow-hidden ${colorClass} transition-all shadow-sm z-10 ${
+                          className={`absolute text-left px-2 py-1 overflow-hidden ${colorClass} transition-all z-10 ${
                             canCreate ? "cursor-grab" : "cursor-pointer hover:brightness-110"
-                          } ${isPast ? "opacity-50 grayscale" : ""} ${isBeingDragged ? "opacity-30" : ""}`}
-                          style={{ top, height: Math.max(height - 2, 18) }}
+                          } ${isPast ? "opacity-65" : ""} ${isBeingDragged ? "opacity-30" : ""}`}
+                          style={{ top, height: Math.max(height - 2, 18), ...laneStyle(lanes.get(appt.id)!) }}
                           title={`${appt.patient.user.name} — ${STATUS_LABELS[appt.status as AppointmentStatus]}`}
                         >
-                          <p className="text-xs font-medium truncate">{appt.patient.user.name}</p>
+                          <p className="text-xs font-medium flex items-center gap-1">
+                            <StatusIcon status={appt.status} />
+                            <span className="truncate">{appt.patient.user.name}</span>
+                          </p>
                           {height > 30 && (
-                            <p className="text-xs opacity-80 truncate">
+                            <p className="text-xs truncate">
                               {format(utcTimeToLocal(appt.startTime), "HH:mm")}–{format(utcTimeToLocal(appt.endTime), "HH:mm")}
                             </p>
                           )}
@@ -474,7 +481,7 @@ export function DayView({ dentists, role }: Props) {
 
             {dentists.length === 0 && (
               <div className="flex-1 flex items-center justify-center h-64 text-gray-400 text-sm">
-                Nenhum dentista encontrado.
+                Nenhum profissional encontrado.
               </div>
             )}
           </div>

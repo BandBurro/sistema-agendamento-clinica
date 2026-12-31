@@ -5,7 +5,8 @@ import { format, addDays, isToday } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { motion } from "framer-motion";
 import type { AppointmentWithRelations } from "@/types";
-import type { AppointmentStatus } from "@/generated/prisma/client";
+import { StatusIcon } from "@/components/ui/StatusBadge";
+import { blockClass, laneStyle, layoutLanes, type Lane } from "./blocks";
 import { useClinicNow } from "@/hooks/useClinicNow";
 import { getAppointmentDateTime, utcTimeToLocal } from "@/lib/time";
 
@@ -21,20 +22,7 @@ function setCursorStyle(cursor: "" | "grabbing" | "ns-resize") {
   document.body.style.userSelect = cursor ? "none" : "";
 }
 
-const BLOCK_STYLES: Record<AppointmentStatus, string> = {
-  REQUESTED:   "bg-amber-50  border-l-amber-400  text-amber-900",
-  SCHEDULED:   "bg-blue-50   border-l-blue-500   text-blue-900",
-  IN_PROGRESS: "bg-purple-50 border-l-purple-500 text-purple-900",
-  COMPLETED:   "bg-green-50  border-l-green-500  text-green-900",
-  CANCELLED:   "bg-gray-100  border-l-gray-300   text-gray-400",
-};
-
-function formatHour(h: number): string {
-  if (h === 0)  return "12am";
-  if (h < 12)  return `${h}am`;
-  if (h === 12) return "12pm";
-  return `${h - 12}pm`;
-}
+const formatHour = (h: number) => `${String(h).padStart(2, "0")}:00`;
 
 function minsToHHMM(m: number): string {
   return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
@@ -58,41 +46,47 @@ function yToTime(y: number) {
 
 function getBlockPosition(appt: AppointmentWithRelations) {
   const start = utcTimeToLocal(appt.startTime);
-  const end   = utcTimeToLocal(appt.endTime);
+  const end = utcTimeToLocal(appt.endTime);
   const startMins = start.getHours() * 60 + start.getMinutes() - START_HOUR * 60;
-  const endMins   = end.getHours()   * 60 + end.getMinutes()   - START_HOUR * 60;
+  const endMins = end.getHours() * 60 + end.getMinutes() - START_HOUR * 60;
   return {
-    top:    Math.max(0, startMins * PX_PER_MIN),
+    top: Math.max(0, startMins * PX_PER_MIN),
     height: Math.max((endMins - startMins) * PX_PER_MIN, 24),
   };
 }
 
-type Ghost = {
-  kind: "reschedule";
-  apptId: string;
-  top: number;
-  height: number;
-  startHHMM: string;
-  endHHMM: string;
-} | {
-  kind: "create";
-  top: number;
-  height: number;
-  startHHMM: string;
-  endHHMM: string;
-};
+type Ghost =
+  | {
+      kind: "reschedule";
+      apptId: string;
+      top: number;
+      height: number;
+      startHHMM: string;
+      endHHMM: string;
+    }
+  | {
+      kind: "create";
+      column: number;
+      top: number;
+      height: number;
+      startHHMM: string;
+      endHHMM: string;
+    };
 
-type DragData = {
-  kind: "reschedule";
-  apptId: string;
-  durationMinutes: number;
-  grabOffsetY: number;
-  startClientX: number;
-  startClientY: number;
-} | {
-  kind: "create";
-  anchorY: number;
-};
+type DragData =
+  | {
+      kind: "reschedule";
+      apptId: string;
+      durationMinutes: number;
+      grabOffsetY: number;
+      startClientX: number;
+      startClientY: number;
+    }
+  | {
+      kind: "create";
+      column: number;
+      anchorY: number;
+    };
 
 interface Props {
   day: Date;
@@ -103,7 +97,9 @@ interface Props {
   onAppointmentClick: (appt: AppointmentWithRelations) => void;
   selectedId?: string;
   onReschedule?: (id: string, date: string, startTime: string, endTime: string) => void;
-  onCreateRequest?: (date: string, startTime: string, endTime: string) => void;
+  onCreateRequest?: (date: string, startTime: string, endTime: string, dentistId?: string) => void;
+  /** Each gets a column, even on a day off. Others appear when they have appointments. */
+  dentists?: { id: string; name: string; specialty: string }[];
   canInteract?: boolean;
 }
 
@@ -118,8 +114,9 @@ export function DayDetailView({
   onReschedule,
   onCreateRequest,
   canInteract,
+  dentists,
 }: Props) {
-  const now   = useClinicNow();
+  const now = useClinicNow();
   const today = isToday(day);
   const hours = Array.from({ length: END_HOUR - START_HOUR }, (_, i) => START_HOUR + i);
 
@@ -129,6 +126,25 @@ export function DayDetailView({
     [appointments, dayStr]
   );
 
+  const columns = useMemo(() => {
+    const people = new Map(dentists?.map((d) => [d.id, d]));
+    for (const { dentistId: id, dentist } of dayAppts) {
+      people.set(id, { id, name: dentist.user.name, specialty: dentist.specialty });
+    }
+    return [...people.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }, [dentists, dayAppts]);
+  const columnCount = Math.max(columns.length, 1);
+  const lanes = useMemo(() => {
+    const all = new Map<string, Lane>();
+    columns.forEach(({ id: dentistId }, i) => {
+      const own = layoutLanes(dayAppts.filter((a) => a.dentistId === dentistId));
+      for (const [id, { left, width }] of own) {
+        all.set(id, { left: (i + left) / columnCount, width: width / columnCount });
+      }
+    });
+    return all;
+  }, [columns, columnCount, dayAppts]);
+
   const nowTop = (now.getHours() + now.getMinutes() / 60 - START_HOUR) * HOUR_HEIGHT;
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -136,8 +152,24 @@ export function DayDetailView({
   const ghostRef = useRef<Ghost | null>(null);
   const [ghost, setGhostState] = useState<Ghost | null>(null);
 
-  const liveRef = useRef({ day, appointments, onAppointmentClick, onReschedule, onCreateRequest });
-  useEffect(() => { liveRef.current = { day, appointments, onAppointmentClick, onReschedule, onCreateRequest }; });
+  const liveRef = useRef({
+    day,
+    columns,
+    appointments,
+    onAppointmentClick,
+    onReschedule,
+    onCreateRequest,
+  });
+  useEffect(() => {
+    liveRef.current = {
+      day,
+      columns,
+      appointments,
+      onAppointmentClick,
+      onReschedule,
+      onCreateRequest,
+    };
+  });
 
   function setGhost(g: Ghost | null) {
     ghostRef.current = g;
@@ -157,7 +189,7 @@ export function DayDetailView({
     const start = utcTimeToLocal(appt.startTime);
     const end = utcTimeToLocal(appt.endTime);
     const durationMinutes =
-      (end.getHours() * 60 + end.getMinutes()) - (start.getHours() * 60 + start.getMinutes());
+      end.getHours() * 60 + end.getMinutes() - (start.getHours() * 60 + start.getMinutes());
     const { top, height } = getBlockPosition(appt);
 
     dragRef.current = {
@@ -192,10 +224,16 @@ export function DayDetailView({
     const contentY = getScrollY(scrollEl, e.clientY);
     const snapped = yToTime(contentY);
 
-    dragRef.current = { kind: "create", anchorY: snapped.top };
+    const area = e.currentTarget.getBoundingClientRect();
+    const column = Math.min(
+      columnCount - 1,
+      Math.floor(((e.clientX - area.left) / area.width) * columnCount)
+    );
+    dragRef.current = { kind: "create", column, anchorY: snapped.top };
 
     setGhost({
       kind: "create",
+      column,
       top: snapped.top,
       height: SNAP * PX_PER_MIN,
       startHHMM: snapped.hhmm,
@@ -227,15 +265,19 @@ export function DayDetailView({
         ghostRef.current = newGhost;
         setGhostState(newGhost);
       } else {
-        const { anchorY } = dragRef.current;
+        const { anchorY, column } = dragRef.current;
         const anchorMins = anchorY / PX_PER_MIN + START_HOUR * 60;
         const curMins = yToTime(contentY).minutes;
         const rawStart = Math.min(anchorMins, curMins);
         const rawEnd = Math.max(anchorMins, curMins);
         const snappedStart = Math.max(START_HOUR * 60, Math.round(rawStart / SNAP) * SNAP);
-        const snappedEnd = Math.min(END_HOUR * 60, Math.max(Math.round(rawEnd / SNAP) * SNAP, snappedStart + SNAP));
+        const snappedEnd = Math.min(
+          END_HOUR * 60,
+          Math.max(Math.round(rawEnd / SNAP) * SNAP, snappedStart + SNAP)
+        );
         const newGhost: Ghost = {
           kind: "create",
+          column,
           top: (snappedStart - START_HOUR * 60) * PX_PER_MIN,
           height: Math.max((snappedEnd - snappedStart) * PX_PER_MIN, SNAP * PX_PER_MIN),
           startHHMM: minsToHHMM(snappedStart),
@@ -250,7 +292,8 @@ export function DayDetailView({
       if (!dragRef.current) return;
       const drag = dragRef.current;
       const g = ghostRef.current;
-      const { day, appointments, onAppointmentClick, onReschedule, onCreateRequest } = liveRef.current;
+      const { day, columns, appointments, onAppointmentClick, onReschedule, onCreateRequest } =
+        liveRef.current;
       const dateStr = format(day, "yyyy-MM-dd");
 
       if (drag.kind === "reschedule") {
@@ -264,7 +307,7 @@ export function DayDetailView({
           onReschedule(drag.apptId, dateStr, g.startHHMM, g.endHHMM);
         }
       } else if (drag.kind === "create" && g?.kind === "create" && onCreateRequest) {
-        onCreateRequest(dateStr, g.startHHMM, g.endHHMM);
+        onCreateRequest(dateStr, g.startHHMM, g.endHHMM, columns[g.column]?.id);
       }
 
       dragRef.current = null;
@@ -293,7 +336,12 @@ export function DayDetailView({
           className="flex items-center gap-1 text-sm text-indigo-600 hover:text-indigo-800 font-medium px-2 py-1 rounded hover:bg-indigo-50 transition-colors shrink-0"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M15 19l-7-7 7-7"
+            />
           </svg>
           Semana
         </button>
@@ -305,12 +353,20 @@ export function DayDetailView({
           className="p-1.5 rounded hover:bg-gray-100 text-gray-400 hover:text-gray-700 transition-colors"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M15 19l-7-7 7-7"
+            />
           </svg>
         </button>
 
-        <span className="text-sm font-semibold text-gray-700 capitalize select-none min-w-0 truncate">
-          {format(day, "EEEE, d 'de' MMMM 'de' yyyy", { locale: ptBR })}
+        <span className="text-sm font-semibold text-gray-700 inline-block first-letter:uppercase select-none min-w-0 truncate">
+          <span className="sm:hidden">{format(day, "EEEEEE, d 'de' MMM", { locale: ptBR })}</span>
+          <span className="hidden sm:inline">
+            {format(day, "EEEE, d 'de' MMMM 'de' yyyy", { locale: ptBR })}
+          </span>
         </span>
 
         <button
@@ -328,142 +384,181 @@ export function DayDetailView({
           </span>
         )}
 
-        {loading && (
-          <span className="ml-auto text-xs text-gray-400 shrink-0">Carregando...</span>
-        )}
+        {loading && <span className="ml-auto text-xs text-gray-400 shrink-0">Carregando...</span>}
       </div>
 
-      {/* Time grid — always visible so drag-create works on empty days */}
-      <div className="flex-1 overflow-y-auto" ref={scrollContainerRef}>
-        <div className="flex" style={{ height: TOTAL_HEIGHT }}>
-          {/* Time gutter */}
-          <div className="w-14 shrink-0 relative border-r border-gray-200">
-            {hours.map((h) => (
-              <div
-                key={h}
-                className="absolute w-full text-right pr-2"
-                style={{ top: (h - START_HOUR) * HOUR_HEIGHT - 9 }}
-              >
-                <span className="text-xs text-gray-400">{formatHour(h)}</span>
-              </div>
-            ))}
-          </div>
-
-          {/* Day column */}
-          <div
-            className={`flex-1 relative ${today ? "bg-indigo-50/20" : ""} ${isCreatable ? "cursor-cell" : ""}`}
-            style={{ height: TOTAL_HEIGHT }}
-            onMouseDown={handleColumnMouseDown}
-          >
-            {/* Hour lines */}
-            {hours.map((h) => (
-              <div
-                key={h}
-                className="absolute left-0 right-0 border-t border-gray-200 pointer-events-none"
-                style={{ top: (h - START_HOUR) * HOUR_HEIGHT }}
-              />
-            ))}
-
-            {/* Half-hour lines */}
-            {hours.map((h) => (
-              <div
-                key={`${h}-half`}
-                className="absolute left-0 right-0 border-t border-dashed border-gray-100 pointer-events-none"
-                style={{ top: (h - START_HOUR) * HOUR_HEIGHT + HOUR_HEIGHT / 2 }}
-              />
-            ))}
-
-            {/* Current-time indicator */}
-            {today && nowTop >= 0 && nowTop <= TOTAL_HEIGHT && (
-              <div
-                className="absolute left-0 right-0 z-20 pointer-events-none flex items-center"
-                style={{ top: nowTop }}
-              >
-                <div className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
-                <div className="flex-1 border-t-2 border-rose-500" />
-              </div>
-            )}
-
-            {/* Empty state hint */}
-            {!loading && dayAppts.length === 0 && !ghost && (
-              <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                <p className="text-sm text-gray-400">
-                  {isCreatable
-                    ? "Clique e arraste para criar um agendamento."
-                    : "Nenhum agendamento neste dia."}
-                </p>
-              </div>
-            )}
-
-            {/* Appointment blocks */}
-            {dayAppts.map((appt, idx) => {
-              const { top, height } = getBlockPosition(appt);
-              const isSelected = appt.id === selectedId;
-              const isPast = getAppointmentDateTime(appt.date, appt.startTime) < now;
-              const isBeingDragged = ghost?.kind === "reschedule" && ghost.apptId === appt.id;
-              return (
-                <motion.button
-                  key={appt.id}
-                  data-appt="true"
-                  style={{ position: "absolute", top, height, left: 8, right: 8 }}
-                  className={`rounded border-l-[3px] px-2.5 py-1 text-left overflow-hidden z-10 transition-opacity ${BLOCK_STYLES[appt.status]} ${
-                    isSelected ? "ring-2 ring-indigo-400 ring-inset" : ""
-                  } ${isPast ? "grayscale" : ""} ${
-                    isDraggable ? "cursor-grab" : "cursor-pointer"
-                  } ${isBeingDragged ? "opacity-30" : ""}`}
-                  initial={{ opacity: 0, scale: 0.94 }}
-                  animate={{ opacity: isBeingDragged ? 0.3 : isPast ? 0.5 : 1, scale: 1 }}
-                  transition={{ duration: 0.18, delay: idx * 0.05, ease: "easeOut" }}
-                  whileHover={!isDraggable ? { scale: 1.015, zIndex: 20 } : undefined}
-                  whileTap={!isDraggable ? { scale: 0.97 } : undefined}
-                  onMouseDown={isDraggable ? (e) => handleApptMouseDown(e, appt) : undefined}
-                  onClick={!isDraggable ? (e) => { e.stopPropagation(); onAppointmentClick(appt); } : undefined}
+      {/* Scrolls sideways where the dentists do not fit */}
+      <div className="flex-1 min-h-0 overflow-x-auto">
+        <div className="h-full flex flex-col" style={{ minWidth: 56 + columnCount * 120 }}>
+          {columns.length > 0 && (
+            <div className="flex border-b border-gray-200 shrink-0">
+              <div className="w-14 shrink-0 border-r border-gray-200" />
+              {columns.map(({ id, name, specialty }) => (
+                <p
+                  key={id}
+                  className="flex-1 min-w-0 px-2 py-2 text-xs font-semibold text-gray-700 text-center truncate border-l border-gray-200 first-of-type:border-l-0"
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="text-xs font-semibold leading-snug truncate">
-                      {appt.patient.user.name}
-                    </p>
-                    <p className="text-xs leading-snug opacity-60 whitespace-nowrap shrink-0">
-                      {format(utcTimeToLocal(appt.startTime), "HH:mm")}
+                  {name}
+                  <span className="block truncate font-normal text-gray-500">{specialty}</span>
+                </p>
+              ))}
+            </div>
+          )}
+          {/* Time grid — always visible so drag-create works on empty days */}
+          <div className="flex-1 overflow-y-auto" ref={scrollContainerRef}>
+            <div className="flex" style={{ height: TOTAL_HEIGHT }}>
+              {/* Time gutter */}
+              <div className="w-14 shrink-0 relative border-r border-gray-200">
+                {hours.map((h) => (
+                  <div
+                    key={h}
+                    className="absolute w-full text-right pr-2"
+                    style={{ top: (h - START_HOUR) * HOUR_HEIGHT - 9 }}
+                  >
+                    <span className="text-xs text-gray-400">{formatHour(h)}</span>
+                  </div>
+                ))}
+              </div>
+
+              {/* Day column */}
+              <div
+                className={`flex-1 relative ${today ? "bg-indigo-50/20" : ""} ${isCreatable ? "cursor-cell" : ""}`}
+                style={{ height: TOTAL_HEIGHT }}
+                onMouseDown={handleColumnMouseDown}
+              >
+                {columns.slice(1).map(({ id }, i) => (
+                  <div
+                    key={id}
+                    className="absolute inset-y-0 border-l border-gray-200 pointer-events-none"
+                    style={{ left: `${((i + 1) / columnCount) * 100}%` }}
+                  />
+                ))}
+
+                {/* Hour lines */}
+                {hours.map((h) => (
+                  <div
+                    key={h}
+                    className="absolute left-0 right-0 border-t border-gray-200 pointer-events-none"
+                    style={{ top: (h - START_HOUR) * HOUR_HEIGHT }}
+                  />
+                ))}
+
+                {/* Half-hour lines */}
+                {hours.map((h) => (
+                  <div
+                    key={`${h}-half`}
+                    className="absolute left-0 right-0 border-t border-dashed border-gray-100 pointer-events-none"
+                    style={{ top: (h - START_HOUR) * HOUR_HEIGHT + HOUR_HEIGHT / 2 }}
+                  />
+                ))}
+
+                {/* Current-time indicator */}
+                {today && nowTop >= 0 && nowTop <= TOTAL_HEIGHT && (
+                  <div
+                    className="absolute left-0 right-0 z-20 pointer-events-none flex items-center"
+                    style={{ top: nowTop }}
+                  >
+                    <div className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
+                    <div className="flex-1 border-t-2 border-rose-500" />
+                  </div>
+                )}
+
+                {/* Empty state hint */}
+                {!loading && dayAppts.length === 0 && !ghost && (
+                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                    <p className="text-sm text-gray-400">
+                      {isCreatable
+                        ? "Clique e arraste para criar um agendamento."
+                        : "Nenhum agendamento neste dia."}
                     </p>
                   </div>
-                  {height >= 36 && (
-                    <p className="text-xs opacity-60 truncate mt-0.5">
-                      {appt.dentist.user.name}
-                    </p>
-                  )}
-                  {height >= 52 && appt.notes && (
-                    <p className="text-xs opacity-50 truncate italic mt-0.5">
-                      {appt.notes}
-                    </p>
-                  )}
-                </motion.button>
-              );
-            })}
+                )}
 
-            {/* Reschedule ghost */}
-            {ghost?.kind === "reschedule" && (
-              <div
-                className="absolute left-6 right-6 z-30 pointer-events-none rounded border-l-[3px] border-l-indigo-500 bg-indigo-100/80 shadow-lg"
-                style={{ top: ghost.top, height: ghost.height }}
-              >
-                <p className="text-xs text-indigo-700 font-semibold px-1.5 pt-0.5 truncate">
-                  {ghost.startHHMM} – {ghost.endHHMM}
-                </p>
-              </div>
-            )}
+                {/* Appointment blocks */}
+                {dayAppts.map((appt, idx) => {
+                  const { top, height } = getBlockPosition(appt);
+                  const isSelected = appt.id === selectedId;
+                  const isPast = getAppointmentDateTime(appt.date, appt.endTime) < now;
+                  const isBeingDragged = ghost?.kind === "reschedule" && ghost.apptId === appt.id;
+                  return (
+                    <motion.button
+                      key={appt.id}
+                      data-appt="true"
+                      style={{
+                        position: "absolute",
+                        top,
+                        height,
+                        ...laneStyle(lanes.get(appt.id)!),
+                      }}
+                      className={`px-2.5 py-1 text-left overflow-hidden z-10 transition-opacity ${blockClass(appt.status)} ${
+                        isSelected ? "ring-2 ring-indigo-400 ring-inset" : ""
+                      } ${
+                        isDraggable ? "cursor-grab" : "cursor-pointer"
+                      } ${isBeingDragged ? "opacity-30" : ""}`}
+                      initial={{ opacity: 0, scale: 0.94 }}
+                      animate={{ opacity: isBeingDragged ? 0.3 : isPast ? 0.65 : 1, scale: 1 }}
+                      transition={{ duration: 0.18, delay: idx * 0.05, ease: "easeOut" }}
+                      whileHover={!isDraggable ? { scale: 1.015, zIndex: 20 } : undefined}
+                      whileTap={!isDraggable ? { scale: 0.97 } : undefined}
+                      onMouseDown={isDraggable ? (e) => handleApptMouseDown(e, appt) : undefined}
+                      onClick={
+                        !isDraggable
+                          ? (e) => {
+                              e.stopPropagation();
+                              onAppointmentClick(appt);
+                            }
+                          : undefined
+                      }
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="text-xs font-semibold leading-snug flex items-center gap-1 min-w-0">
+                          <StatusIcon status={appt.status} />
+                          <span className="truncate">{appt.patient.user.name}</span>
+                        </p>
+                        <p className="text-xs leading-snug whitespace-nowrap shrink-0">
+                          {format(utcTimeToLocal(appt.startTime), "HH:mm")}
+                        </p>
+                      </div>
+                      {height >= 40 && appt.notes && (
+                        <p className="text-xs truncate mt-0.5">{appt.notes}</p>
+                      )}
+                    </motion.button>
+                  );
+                })}
 
-            {/* Create ghost */}
-            {ghost?.kind === "create" && (
-              <div
-                className="absolute left-6 right-6 z-30 pointer-events-none rounded border border-dashed border-indigo-400 bg-indigo-50/80"
-                style={{ top: ghost.top, height: ghost.height }}
-              >
-                <p className="text-xs text-indigo-500 font-medium px-1.5 pt-0.5 truncate">
-                  {ghost.startHHMM} – {ghost.endHHMM}
-                </p>
+                {/* Reschedule ghost */}
+                {ghost?.kind === "reschedule" && (
+                  <div
+                    className="absolute z-30 pointer-events-none rounded-md border-l-[3px] border-l-indigo-500 bg-indigo-100/80 shadow-lg"
+                    style={{
+                      top: ghost.top,
+                      height: ghost.height,
+                      ...laneStyle(lanes.get(ghost.apptId) ?? { left: 0, width: 1 }),
+                    }}
+                  >
+                    <p className="text-xs text-indigo-700 font-semibold px-1.5 pt-0.5 truncate">
+                      {ghost.startHHMM} – {ghost.endHHMM}
+                    </p>
+                  </div>
+                )}
+
+                {/* Create ghost */}
+                {ghost?.kind === "create" && (
+                  <div
+                    className="absolute z-30 pointer-events-none rounded-md border border-dashed border-indigo-400 bg-indigo-50/80"
+                    style={{
+                      top: ghost.top,
+                      height: ghost.height,
+                      ...laneStyle({ left: ghost.column / columnCount, width: 1 / columnCount }),
+                    }}
+                  >
+                    <p className="text-xs text-indigo-500 font-medium px-1.5 pt-0.5 truncate">
+                      {ghost.startHHMM} – {ghost.endHHMM}
+                    </p>
+                  </div>
+                )}
               </div>
-            )}
+            </div>
           </div>
         </div>
       </div>

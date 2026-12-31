@@ -130,7 +130,7 @@ export function KanbanBoard({ dentists }: Props) {
   }
 
   return (
-    <div className="h-full overflow-y-auto px-6 py-6 space-y-4">
+    <div className="h-full overflow-y-auto px-4 sm:px-6 py-6 space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-bold text-gray-900 mr-auto">Kanban</h1>
 
@@ -141,7 +141,7 @@ export function KanbanBoard({ dentists }: Props) {
             type="date"
             value={dateFrom}
             onChange={(e) => setDateFrom(e.target.value)}
-            className="border border-gray-300 rounded-lg px-2 py-1.5 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="border border-control rounded-lg px-2 py-1.5 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
           <label className="text-gray-500 text-xs">até</label>
           <input
@@ -149,7 +149,7 @@ export function KanbanBoard({ dentists }: Props) {
             value={dateTo}
             onChange={(e) => setDateTo(e.target.value)}
             min={dateFrom || undefined}
-            className="border border-gray-300 rounded-lg px-2 py-1.5 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="border border-control rounded-lg px-2 py-1.5 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
           {(dateFrom || dateTo) && (
             <button
@@ -166,11 +166,11 @@ export function KanbanBoard({ dentists }: Props) {
           <select
             value={dentistFilter}
             onChange={(e) => setDentistFilter(e.target.value)}
-            className="text-sm text-gray-900 border border-gray-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="text-sm text-gray-900 border border-control rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
           >
-            <option value="">Todos os dentistas</option>
+            <option value="">Todos os profissionais</option>
             {dentists.map((d) => (
-              <option key={d.id} value={d.id}>{d.user.name}</option>
+              <option key={d.id} value={d.id}>{d.user.name} — {d.specialty}</option>
             ))}
           </select>
         )}

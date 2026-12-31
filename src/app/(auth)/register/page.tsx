@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { Brand, BrandMark } from "@/components/ui/Brand";
 import { registerSchema } from "@/lib/validations/auth";
 import { fetchAddressByCep } from "@/services/viacep";
 
@@ -138,7 +139,7 @@ export default function RegisterPage() {
   }
 
   const inputClass =
-    "w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent bg-gray-50 hover:bg-white hover:border-gray-300 placeholder:text-gray-300 transition-all duration-150";
+    "w-full px-3.5 py-2.5 border border-control rounded-xl text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent bg-gray-50 hover:bg-white hover:border-gray-600 placeholder:text-gray-400 transition-all duration-150";
 
   const fieldErrorClass = "mt-1 text-xs text-red-500";
 
@@ -148,12 +149,7 @@ export default function RegisterPage() {
         <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
           <div className="w-full max-w-sm">
             <div className="flex justify-center mb-8">
-              <div className="inline-flex items-center gap-2.5">
-                <div className="w-9 h-9 bg-gradient-to-br from-indigo-500 to-indigo-700 rounded-xl flex items-center justify-center text-white text-sm shadow-md shadow-indigo-200">
-                  🦷
-                </div>
-                <span className="font-bold text-gray-900">Clínica Dental</span>
-              </div>
+              <Brand />
             </div>
 
             <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-8 text-center">
@@ -173,7 +169,7 @@ export default function RegisterPage() {
 
               {devVerifyLink && (
                 <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-left mb-4">
-                  <p className="text-xs font-semibold text-amber-700 uppercase tracking-wide mb-2">
+                  <p className="text-xs font-semibold text-amber-700 mb-2">
                     Ambiente de desenvolvimento
                   </p>
                   <p className="text-xs text-amber-600 mb-3">
@@ -207,15 +203,11 @@ export default function RegisterPage() {
   return (
     <div className="min-h-screen flex">
       {/* Left — brand panel */}
-      <div className="hidden lg:flex w-[40%] bg-gradient-to-br from-indigo-600 via-indigo-700 to-indigo-900 items-center justify-center p-16 relative overflow-hidden">
-        <div className="absolute -top-24 -left-24 w-96 h-96 bg-white/5 rounded-full" />
-        <div className="absolute -bottom-32 -right-16 w-80 h-80 bg-white/5 rounded-full" />
-        <div className="relative text-center text-white max-w-xs">
-          <div className="w-20 h-20 bg-white/10 rounded-3xl flex items-center justify-center text-4xl mx-auto mb-7 shadow-inner border border-white/20">
-            🦷
-          </div>
+      <div className="hidden lg:flex w-[40%] bg-indigo-600 items-center justify-center p-16 relative overflow-hidden">
+        <div className="relative text-white max-w-xs">
+          <BrandMark className="w-14 h-14 -ml-3 mb-6" />
           <h2 className="text-2xl font-bold mb-3">Crie sua conta</h2>
-          <p className="text-blue-200 text-sm mb-8 leading-relaxed">
+          <p className="text-indigo-100 text-sm mb-8 leading-relaxed">
             Agende consultas, acompanhe seu histórico e receba lembretes pelo WhatsApp
           </p>
           <ul className="space-y-3 text-left">
@@ -224,7 +216,7 @@ export default function RegisterPage() {
               "Acompanhe o status das consultas",
               "Histórico completo de atendimentos",
             ].map((item) => (
-              <li key={item} className="flex items-center gap-3 text-sm text-blue-100">
+              <li key={item} className="flex items-center gap-3 text-sm text-indigo-50">
                 <span className="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center shrink-0">
                   <svg className="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
@@ -238,15 +230,10 @@ export default function RegisterPage() {
       </div>
 
       {/* Right — form */}
-      <div className="flex-1 flex items-center justify-center px-8 py-12 bg-white overflow-y-auto">
+      <div className="flex-1 flex items-center justify-center px-4 sm:px-8 py-12 bg-white overflow-y-auto">
         <div className="w-full max-w-sm">
           <div className="mb-8">
-            <div className="inline-flex items-center gap-2.5 mb-7">
-              <div className="w-9 h-9 bg-gradient-to-br from-indigo-500 to-indigo-700 rounded-xl flex items-center justify-center text-white text-sm shadow-md shadow-indigo-200">
-                🦷
-              </div>
-              <span className="font-bold text-gray-900">Clínica Dental</span>
-            </div>
+            <div className="mb-7"><Brand /></div>
             <h1 className="text-2xl font-bold text-gray-900">Criar conta de paciente</h1>
             <p className="text-gray-400 mt-1.5 text-sm">Preencha seus dados para se registrar</p>
           </div>

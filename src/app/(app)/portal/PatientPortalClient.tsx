@@ -1,27 +1,19 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { CalendarDays } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import type { Slot } from "@/modules/assistant/contract";
 import { SlotPicker } from "./SlotPicker";
 import { RequestAppointmentForm } from "./RequestAppointmentForm";
-import type { AppointmentWithRelations } from "@/types";
-import type { AppointmentStatus } from "@/generated/prisma/client";
+import { STATUS_STYLES, type AppointmentWithRelations } from "@/types";
 import { utcTimeToLocal, utcDateToLocal } from "@/lib/time";
 
 interface Props {
   patientName: string;
 }
-
-const STATUS_LEFT: Record<AppointmentStatus, string> = {
-  REQUESTED: "bg-yellow-400",
-  SCHEDULED: "bg-blue-500",
-  IN_PROGRESS: "bg-purple-500",
-  COMPLETED: "bg-green-500",
-  CANCELLED: "bg-red-300",
-};
 
 export function PatientPortalClient({ patientName }: Props) {
   const [appointments, setAppointments] = useState<AppointmentWithRelations[]>([]);
@@ -46,9 +38,9 @@ export function PatientPortalClient({ patientName }: Props) {
   const past = appointments.filter((a) => ["COMPLETED", "CANCELLED"].includes(a.status));
 
   return (
-    <div className="h-full overflow-y-auto px-6 py-6 space-y-6 max-w-2xl">
+    <div className="h-full overflow-y-auto px-4 sm:px-6 py-6 space-y-6 max-w-2xl">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-gray-900">Olá, {patientName.split(" ")[0]}</h1>
           <p className="text-sm text-gray-500 mt-0.5">Seus agendamentos na clínica</p>
@@ -146,7 +138,7 @@ export function PatientPortalClient({ patientName }: Props) {
 
             {upcoming.length === 0 ? (
               <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-8 text-center">
-                <div className="text-4xl mb-3">📅</div>
+                <CalendarDays aria-hidden="true" className="w-8 h-8 mx-auto mb-3 text-gray-400" />
                 <p className="text-sm font-medium text-gray-700">Nenhuma consulta agendada</p>
                 <p className="text-xs text-gray-400 mt-1">Solicite um agendamento acima</p>
               </div>
@@ -209,11 +201,12 @@ function AppointmentCard({
       }`}
     >
       {/* Status accent */}
-      <div className={`w-1.5 shrink-0 ${STATUS_LEFT[appt.status]}`} />
+      <div className={`w-1.5 shrink-0 ${STATUS_STYLES[appt.status].solid}`} />
 
-      <div className="flex items-center justify-between gap-4 px-4 py-4 flex-1 min-w-0">
+      <div className="px-4 py-4 flex-1 min-w-0">
         <div className="space-y-1 min-w-0">
-          <p className="font-semibold text-gray-900 text-sm capitalize">
+          <StatusBadge status={appt.status} className="mb-1" />
+          <p className="font-semibold text-gray-900 text-sm first-letter:uppercase">
             {format(utcDateToLocal(appt.date), "EEEE, d 'de' MMMM", { locale: ptBR })}
           </p>
           <div className="flex items-center gap-1.5 text-xs text-gray-500">
@@ -233,14 +226,13 @@ function AppointmentCard({
             {format(utcTimeToLocal(appt.startTime), "HH:mm")} –{" "}
             {format(utcTimeToLocal(appt.endTime), "HH:mm")}
             <span className="text-gray-200 mx-0.5">·</span>
-            {appt.dentist.user.name}
+            {appt.dentist.user.name} · {appt.dentist.specialty}
           </div>
           {appt.notes && <p className="text-xs text-gray-400 truncate">{appt.notes}</p>}
           {onChanged && ["REQUESTED", "SCHEDULED"].includes(appt.status) && (
             <ChangeAppointment appt={appt} onChanged={onChanged} />
           )}
         </div>
-        <StatusBadge status={appt.status} className="shrink-0" />
       </div>
     </div>
   );

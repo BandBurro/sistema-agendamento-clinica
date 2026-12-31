@@ -1,7 +1,7 @@
 "use client";
 
 import { clinicToday, mondayOf } from "@/lib/clinic-time";
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useMemo } from "react";
 import { format, addDays, startOfWeek } from "date-fns";
 import { AnimatePresence, motion } from "framer-motion";
 import { WeekCalendar } from "@/components/calendar/WeekCalendar";
@@ -23,7 +23,7 @@ interface Stats {
 
 interface Props {
   role: Role;
-  dentists: { id: string; user: { name: string } }[];
+  dentists: { id: string; specialty: string; user: { name: string } }[];
   stats: Stats;
 }
 
@@ -71,6 +71,16 @@ export function DashboardClient({ role, dentists, stats }: Props) {
   const canChangeStatus = role !== "PATIENT";
   const canReschedule = role === "ADMIN" || role === "RECEPTIONIST";
 
+  const dayDentists = useMemo(
+    () =>
+      canFilter
+        ? dentists
+            .filter((d) => !selectedDentist || d.id === selectedDentist)
+            .map((d) => ({ id: d.id, name: d.user.name, specialty: d.specialty }))
+        : undefined,
+    [canFilter, dentists, selectedDentist]
+  );
+
   const fromStr = format(weekStart, "yyyy-MM-dd");
   const toStr   = format(addDays(weekStart, 6), "yyyy-MM-dd");
 
@@ -82,6 +92,13 @@ export function DashboardClient({ role, dentists, stats }: Props) {
     if (res.ok) setAppointments(await res.json());
     setLoading(false);
   }, [fromStr, toStr, selectedDentist]);
+
+  // A week does not fit on a phone, so it opens on today
+  useEffect(() => {
+    if (window.matchMedia("(max-width: 639px)").matches) {
+      setSelectedDay(new Date(`${clinicToday()}T00:00`));
+    }
+  }, []);
 
   useEffect(() => {
     fetchAppointments();
@@ -132,7 +149,7 @@ export function DashboardClient({ role, dentists, stats }: Props) {
     }
   }
 
-  async function handleCreateRequest(date: string, startTime: string, endTime: string) {
+  async function handleCreateRequest(date: string, startTime: string, endTime: string, dentistId?: string) {
     let dents = dentistsForModal;
     if (dents.length === 0) {
       const res = await fetch("/api/dentists");
@@ -141,7 +158,7 @@ export function DashboardClient({ role, dentists, stats }: Props) {
       setDentistsForModal(dents);
     }
     if (dents.length === 0) return;
-    setNewApptPrefill({ dentistId: dents[0].id, date, startTime, endTime });
+    setNewApptPrefill({ dentistId: dentistId || selectedDentist || dents[0].id, date, startTime, endTime });
   }
 
   function handleDayChange(newDay: Date) {
@@ -157,22 +174,22 @@ export function DashboardClient({ role, dentists, stats }: Props) {
     <div className="h-full flex flex-col overflow-hidden bg-white">
       {/* Analytics header */}
       {(role === "ADMIN" || role === "RECEPTIONIST") ? (
-        <div className="shrink-0 flex items-center border-b border-gray-200 bg-white">
+        <div className="shrink-0 flex flex-wrap items-center border-b border-gray-200 bg-white">
           <DashboardAnalytics
             apptToday={stats.apptToday}
             apptPending={stats.apptPending}
             totalPatients={stats.totalPatients}
           />
           {canFilter && dentists.length > 0 && (
-            <div className="px-4 shrink-0">
+            <div className="px-4 pb-3 md:pb-0 shrink-0">
               <select
-                value={selectedDentist}
+                aria-label="Profissional" value={selectedDentist}
                 onChange={(e) => setSelectedDentist(e.target.value)}
-                className="text-sm text-gray-900 border border-gray-200 rounded-md px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 hover:border-gray-300 transition-colors cursor-pointer"
+                className="w-32 text-sm text-gray-900 border border-control rounded-md px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 hover:border-gray-600 transition-colors cursor-pointer"
               >
-                <option value="">Todos os dentistas</option>
+                <option value="">Toda a equipe</option>
                 {dentists.map((d) => (
-                  <option key={d.id} value={d.id}>{d.user.name}</option>
+                  <option key={d.id} value={d.id}>{d.user.name} — {d.specialty}</option>
                 ))}
               </select>
             </div>
@@ -181,8 +198,8 @@ export function DashboardClient({ role, dentists, stats }: Props) {
       ) : (
         <div className="flex items-center gap-5 px-5 py-2.5 border-b border-gray-200 shrink-0 bg-white">
           <StatPill label="Hoje"      value={stats.apptToday}   bg="bg-indigo-100"  color="text-indigo-700" />
-          <StatPill label="7 dias"    value={stats.apptWeek}    bg="bg-violet-100"  color="text-violet-700" />
-          <StatPill label="Pendentes" value={stats.apptPending} bg="bg-amber-100"   color="text-amber-700" />
+          <StatPill label="7 dias"    value={stats.apptWeek}    bg="bg-gray-100"  color="text-gray-700" />
+          <StatPill label="Pendentes" value={stats.apptPending} bg="bg-requested-tint" color="text-requested-ink" />
         </div>
       )}
 
@@ -209,6 +226,7 @@ export function DashboardClient({ role, dentists, stats }: Props) {
                 onReschedule={canReschedule ? handleReschedule : undefined}
                 onCreateRequest={canReschedule ? handleCreateRequest : undefined}
                 canInteract={canReschedule}
+                dentists={dayDentists}
               />
             </motion.div>
           ) : (
@@ -240,7 +258,7 @@ export function DashboardClient({ role, dentists, stats }: Props) {
         <AnimatePresence>
           {selected && (
             <motion.div
-              className="absolute right-0 top-0 h-full z-10"
+              className="absolute right-0 top-0 h-full w-full sm:w-80 z-40"
               initial={{ x: "100%" }}
               animate={{ x: 0 }}
               exit={{ x: "100%" }}

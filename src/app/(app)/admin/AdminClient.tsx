@@ -1,5 +1,6 @@
 "use client";
 
+import { suggestedSpecialties } from "@/lib/specialties";
 import { useState, useEffect } from "react";
 import type { Role } from "@/generated/prisma/client";
 import { toast } from "sonner";
@@ -25,7 +26,7 @@ interface DentistRow {
 
 const ROLE_LABELS: Record<Role, string> = {
   ADMIN: "Admin",
-  DENTIST: "Dentista",
+  DENTIST: "Profissional",
   RECEPTIONIST: "Recepcionista",
   PATIENT: "Paciente",
 };
@@ -42,7 +43,7 @@ const DAYS: { value: WorkingHour["day"]; label: string }[] = [
 
 const TABS = {
   users: "Usuários",
-  dentists: "Dentistas",
+  dentists: "Profissionais",
   services: "Serviços",
   timeOff: "Folgas",
 };
@@ -142,11 +143,11 @@ export function AdminClient() {
   };
 
   return (
-    <div className="h-full overflow-y-auto px-6 py-6 space-y-6">
+    <div className="h-full overflow-y-auto px-4 sm:px-6 py-6 space-y-6">
       <h1 className="text-2xl font-bold text-gray-900">Administração</h1>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         <StatCard label="Total" value={stats.total} />
         <StatCard label="Ativos" value={stats.active} />
         {(["ADMIN", "DENTIST", "RECEPTIONIST", "PATIENT"] as Role[]).map((r) => (
@@ -192,7 +193,7 @@ export function AdminClient() {
                   value={userForm.name}
                   onChange={(e) => setUserForm((f) => ({ ...f, name: e.target.value }))}
                   required
-                  className="px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="px-3 py-2 border border-control rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
                 <input
                   type="email"
@@ -200,7 +201,7 @@ export function AdminClient() {
                   value={userForm.email}
                   onChange={(e) => setUserForm((f) => ({ ...f, email: e.target.value }))}
                   required
-                  className="px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="px-3 py-2 border border-control rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
                 <input
                   type="password"
@@ -209,12 +210,12 @@ export function AdminClient() {
                   onChange={(e) => setUserForm((f) => ({ ...f, password: e.target.value }))}
                   required
                   minLength={8}
-                  className="px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="px-3 py-2 border border-control rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
                 <select
                   value={userForm.role}
                   onChange={(e) => setUserForm((f) => ({ ...f, role: e.target.value as Role }))}
-                  className="px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
+                  className="px-3 py-2 border border-control rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
                 >
                   {(["ADMIN", "DENTIST", "RECEPTIONIST"] as Role[]).map((r) => (
                     <option key={r} value={r}>{ROLE_LABELS[r]}</option>
@@ -240,7 +241,7 @@ export function AdminClient() {
                 <thead>
                   <tr className="border-b border-gray-200">
                     {["Nome", "Email", "Perfil", "Status", "Ações"].map((h) => (
-                      <th key={h} className="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase tracking-wide">{h}</th>
+                      <th key={h} className="text-left px-6 py-3 text-xs font-medium text-gray-500">{h}</th>
                     ))}
                   </tr>
                 </thead>
@@ -286,7 +287,7 @@ export function AdminClient() {
       {tab === "dentists" && (
         <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
           <div className="px-6 py-4 border-b border-gray-200">
-            <h2 className="text-base font-semibold text-gray-900">Dentistas</h2>
+            <h2 className="text-base font-semibold text-gray-900">Profissionais</h2>
             <p className="text-xs text-gray-400 mt-0.5">Gerencie especialidades e horários de atendimento.</p>
           </div>
 
@@ -294,7 +295,7 @@ export function AdminClient() {
             <div className="h-40 flex items-center justify-center text-gray-400 text-sm">Carregando...</div>
           ) : dentists.length === 0 ? (
             <div className="h-40 flex items-center justify-center text-gray-400 text-sm">
-              Nenhum dentista cadastrado. Crie um usuário com perfil Dentista na aba Usuários.
+              Nenhum profissional cadastrado. Crie um usuário com perfil Profissional na aba Usuários.
             </div>
           ) : (
             <div className="divide-y divide-gray-200">
@@ -302,6 +303,7 @@ export function AdminClient() {
                 <DentistRow
                   key={dentist.id}
                   dentist={dentist}
+                  specialties={suggestedSpecialties(dentists.map((d) => d.specialty))}
                   isEditing={editingDentist?.id === dentist.id}
                   editingData={editingDentist?.id === dentist.id ? editingDentist : null}
                   onEdit={() => setEditingDentist({ ...dentist, workingHours: [...dentist.workingHours] })}
@@ -320,6 +322,7 @@ export function AdminClient() {
 
 function DentistRow({
   dentist,
+  specialties,
   isEditing,
   editingData,
   onEdit,
@@ -332,6 +335,7 @@ function DentistRow({
   editingData: DentistRow | null;
   onEdit: () => void;
   onCancel: () => void;
+  specialties: string[];
   onSave: () => void;
   onChangeEditing: (d: DentistRow) => void;
 }) {
@@ -391,10 +395,16 @@ function DentistRow({
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1.5">Especialidade</label>
         <input
+          list="specialties"
           value={data.specialty}
           onChange={(e) => onChangeEditing({ ...data, specialty: e.target.value })}
-          className="px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full max-w-sm"
+          className="px-3 py-2 border border-control rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full max-w-sm"
         />
+        <datalist id="specialties">
+          {specialties.map((name) => (
+            <option key={name} value={name} />
+          ))}
+        </datalist>
       </div>
 
       <div>
@@ -422,14 +432,14 @@ function DentistRow({
                       type="time"
                       value={wh!.start}
                       onChange={(e) => updateHour(day, "start", e.target.value)}
-                      className="px-2 py-1 border border-gray-300 rounded-md text-xs text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="px-2 py-1 border border-control rounded-md text-xs text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     />
                     <span className="text-xs text-gray-400">até</span>
                     <input
                       type="time"
                       value={wh!.end}
                       onChange={(e) => updateHour(day, "end", e.target.value)}
-                      className="px-2 py-1 border border-gray-300 rounded-md text-xs text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="px-2 py-1 border border-control rounded-md text-xs text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     />
                   </>
                 )}

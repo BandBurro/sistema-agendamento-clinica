@@ -67,6 +67,10 @@ Appointment dates and times are stored as the clinic's wall clock in UTC fields.
 
 Database tests need `TEST_DATABASE_URL` (a disposable database with migrations applied) and are skipped without it.
 
+### Any Health Specialty
+
+The product serves clinics of any specialty, not only dental ones. In code and in the database a professional is still called `Dentist` (role `DENTIST`); everything people read says "profissional". The clinic name is `CLINIC_NAME` (`src/lib/clinic.ts`, from `NEXT_PUBLIC_CLINIC_NAME`): never write a clinic name in a screen or message. Specialties are free text, compared with `sameSpecialty` (`src/lib/specialties.ts`).
+
 ### Clinic Data
 
 - Patients need no login: `User.email` and `User.password` are null for people staff registered without one.
@@ -110,6 +114,7 @@ prisma/
 
 ```env
 DATABASE_URL=
+NEXT_PUBLIC_CLINIC_NAME= # read at build time, defaults to "Clínica"
 NEXTAUTH_SECRET=
 NEXTAUTH_URL=
 EVOLUTION_API_URL=

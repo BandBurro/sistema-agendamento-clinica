@@ -1,4 +1,4 @@
-// Prisma schema for Dentist Clinic Booking System
+// Scheduling for health clinics of any specialty
 
 generator client {
   provider = "prisma-client"
@@ -62,6 +62,7 @@ model RateLimit {
   resetAt DateTime
 }
 
+/// A health professional of any specialty; the name predates the general product
 model Dentist {
   id           String   @id @default(cuid())
   userId       String   @unique

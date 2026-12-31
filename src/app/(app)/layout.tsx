@@ -12,11 +12,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const role = session.user.role as Role;
 
   return (
-    <div className="h-screen flex flex-col overflow-hidden bg-white">
+    <div className="h-dvh flex flex-col overflow-hidden bg-gray-50">
       <TopBar userName={userName} role={role} />
-      <div className="flex flex-1 overflow-hidden">
+      <div className="flex flex-1 flex-col-reverse md:flex-row overflow-hidden">
         <Sidebar role={role} />
-        <main className="flex-1 min-w-0 overflow-hidden">
+        <main className="flex-1 min-w-0 min-h-0 overflow-hidden">
           {children}
         </main>
       </div>

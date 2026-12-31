@@ -1,3 +1,4 @@
+import { CLINIC_NAME } from "@/lib/clinic";
 import type { SchedulingPort } from "@/modules/assistant/contract";
 import { createRestConnector } from "./rest";
 import { createInternalConnector, type InternalConnectorOptions } from "./internal";
@@ -26,7 +27,7 @@ export function internalScheduling(
     throw new Error("ASSISTANT_CHANGE_NOTICE_HOURS must be 0 or more");
   }
   return createInternalConnector({
-    clinicName: process.env.ASSISTANT_CLINIC_NAME || "Clínica Dental",
+    clinicName: CLINIC_NAME,
     slotMinutes,
     booking: process.env.ASSISTANT_BOOKING === "pending" ? "pending" : "confirmed",
     minNoticeMinutes: 60,

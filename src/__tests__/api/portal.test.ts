@@ -66,6 +66,27 @@ const newPatient = () =>
       .map((s: { start: string }) => s.start);
   };
 
+  it("searches everyone in a specialty, however it was typed, and nobody else", async () => {
+    const specialty = `Oftalmológia ${randomUUID()}`;
+    const person = (name: string) =>
+      prisma.dentist.create({
+        data: {
+          specialty: name,
+          workingHours: [{ day: "MONDAY", start: "08:00", end: "09:00" }],
+          user: account("DENTIST"),
+        },
+      });
+    const team = [await person(specialty), await person(` ${specialty.toUpperCase()}`)];
+    const query = new URLSearchParams({ specialty: specialty.toLowerCase(), from: MONDAY });
+    const found = await (await slots(req("GET", undefined, `?${query}`))).json();
+    const monday = found.filter((s: { date: string }) => s.date === MONDAY);
+    expect(monday.map((s: { professionalId: string }) => s.professionalId).sort()).toEqual(
+      team.map((d) => d.id).sort()
+    );
+    query.set("specialty", "Inexistente");
+    expect(await (await slots(req("GET", undefined, `?${query}`))).json()).toEqual([]);
+  });
+
   it("offers only free times, and asks the clinic to approve", async () => {
     expect(await free()).toEqual(["08:00", "09:00", "10:00"]);
     const res = await request();

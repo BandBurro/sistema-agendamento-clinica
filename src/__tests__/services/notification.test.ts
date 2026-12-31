@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { addDays, clinicNow, dateToDb, timeToDb } from "@/lib/clinic-time";
 import { prisma } from "@/lib/prisma";
 import {
+  ATTENDANCE_QUESTION,
   deliverNotifications,
   queueAppointmentNews,
   queueReminders,
@@ -63,6 +64,21 @@ const sentTexts = () => whatsapp.mock.calls.map(([, init]) => JSON.parse(init.bo
     expect(whatsapp).toHaveBeenCalledTimes(1);
     expect(sentTexts()[0]).toContain("Consulta Confirmada");
     expect(await rows(a)).toMatchObject([{ status: "SENT", attempts: 1 }]);
+  });
+
+  it("does not ask a question nobody will read, even when it was queued earlier", async () => {
+    const reminder = `Lembrete da sua consulta. ${ATTENDANCE_QUESTION}`;
+    const paused = "5511988887777";
+    await prisma.assistantConversation.deleteMany({ where: { phone: paused } });
+    await prisma.notification.createMany({
+      data: [paused, "5511988886666"].map((phone) => ({ phone, message: reminder })),
+    });
+    // Handed to staff after the reminder was queued
+    await prisma.assistantConversation.create({
+      data: { phone: paused, pausedUntil: new Date(Date.now() + HOUR) },
+    });
+    await deliverNotifications(later(0));
+    expect(sentTexts().sort()).toEqual(["Lembrete da sua consulta.", reminder]);
   });
 
   it("retries after a failure, and does not call it sent meanwhile", async () => {

@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import type { Slot } from "@/modules/assistant/contract";
 import type { DentistWithUser } from "@/types";
+import { sameSpecialty, uniqueSpecialties } from "@/lib/specialties";
 import { SlotPicker } from "./SlotPicker";
 
 interface Props {
@@ -11,6 +12,8 @@ interface Props {
 
 export function RequestAppointmentForm({ onCreated }: Props) {
   const [dentists, setDentists] = useState<DentistWithUser[]>([]);
+  const [specialty, setSpecialty] = useState("");
+  /** Empty for anyone in the specialty. */
   const [dentistId, setDentistId] = useState("");
   const [slot, setSlot] = useState<Slot | null>(null);
   // Sending the same request twice must not book twice
@@ -25,6 +28,9 @@ export function RequestAppointmentForm({ onCreated }: Props) {
       .then(setDentists);
   }, []);
 
+  const specialties = uniqueSpecialties(dentists.map((d) => d.specialty));
+  const specialists = dentists.filter((d) => sameSpecialty(d.specialty, specialty));
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!slot) return setError("Escolha um horário.");
@@ -36,7 +42,7 @@ export function RequestAppointmentForm({ onCreated }: Props) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          dentistId,
+          dentistId: slot.professionalId,
           date: slot.date,
           start: slot.start,
           end: slot.end,
@@ -61,27 +67,70 @@ export function RequestAppointmentForm({ onCreated }: Props) {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1.5">Dentista</label>
-        <select
-          value={dentistId}
-          onChange={(e) => {
-            setDentistId(e.target.value);
-            setSlot(null);
-          }}
-          required
-          className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
-        >
-          <option value="">Selecione um dentista</option>
-          {dentists.map((d) => (
-            <option key={d.id} value={d.id}>
-              {d.user.name} — {d.specialty}
-            </option>
+      <fieldset>
+        <legend className="block text-sm font-medium text-gray-700 mb-1.5">
+          Qual especialidade você procura?
+        </legend>
+        <div className="flex flex-wrap gap-2">
+          {specialties.map((name) => (
+            <button
+              key={name}
+              type="button"
+              aria-pressed={name === specialty}
+              onClick={() => {
+                setSpecialty(name);
+                setDentistId("");
+                setSlot(null);
+              }}
+              className={`px-3 py-2 rounded-lg border text-sm transition-colors ${
+                name === specialty
+                  ? "bg-indigo-600 border-indigo-600 text-white"
+                  : "bg-white border-gray-300 text-gray-700 hover:bg-indigo-50"
+              }`}
+            >
+              {name}
+            </button>
           ))}
-        </select>
-      </div>
+        </div>
+      </fieldset>
 
-      {dentistId && <SlotPicker dentistId={dentistId} value={slot} onChange={setSlot} />}
+      {specialty && (
+        <div>
+          <label htmlFor="professional" className="block text-sm font-medium text-gray-700 mb-1.5">
+            Profissional
+          </label>
+          <select
+            id="professional"
+            value={dentistId}
+            onChange={(e) => {
+              setDentistId(e.target.value);
+              setSlot(null);
+            }}
+            className="w-full px-3 py-2 border border-control rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
+          >
+            {specialists.length > 1 && <option value="">Qualquer profissional</option>}
+            {specialists.map((d) => (
+              <option key={d.id} value={specialists.length > 1 ? d.id : ""}>
+                {d.user.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
+      {specialty && (
+        <SlotPicker
+          dentistId={dentistId}
+          specialty={specialty}
+          names={
+            !dentistId && specialists.length > 1
+              ? new Map(specialists.map((d) => [d.id, d.user.name]))
+              : undefined
+          }
+          value={slot}
+          onChange={setSlot}
+        />
+      )}
 
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1.5">
@@ -91,8 +140,8 @@ export function RequestAppointmentForm({ onCreated }: Props) {
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           rows={2}
-          placeholder="Ex: Dor de dente, limpeza, etc."
-          className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
+          placeholder="Ex: Primeira consulta, retorno, exame"
+          className="w-full px-3 py-2 border border-control rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
         />
       </div>
 

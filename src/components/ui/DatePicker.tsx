@@ -118,7 +118,7 @@ export function DatePicker({ value, onChange, required, minDate }: Props) {
           </svg>
         </button>
 
-        <span className="text-sm font-semibold text-gray-800 capitalize">
+        <span className="text-sm font-semibold text-gray-800 inline-block first-letter:uppercase">
           {format(viewMonth, "MMMM yyyy", { locale: ptBR })}
         </span>
 
@@ -136,7 +136,7 @@ export function DatePicker({ value, onChange, required, minDate }: Props) {
       {/* Weekday headers */}
       <div className="grid grid-cols-7 mb-1">
         {WEEK_DAYS.map((d) => (
-          <div key={d} className="text-center text-[10px] font-semibold uppercase tracking-wide text-gray-400 py-1">
+          <div key={d} className="text-center text-[10px] font-semibold text-gray-400 py-1">
             {d.slice(0, 1)}
           </div>
         ))}
@@ -164,7 +164,7 @@ export function DatePicker({ value, onChange, required, minDate }: Props) {
                 ${isDisabled
                   ? "text-gray-200 cursor-not-allowed bg-transparent"
                   : isSelected
-                    ? "bg-gradient-to-br from-indigo-500 to-indigo-700 text-white shadow-md shadow-indigo-200"
+                    ? "bg-indigo-600 text-white"
                     : todayDay && inMonth
                       ? "ring-2 ring-inset ring-indigo-300 text-indigo-600 hover:bg-indigo-50"
                       : inMonth
@@ -181,7 +181,7 @@ export function DatePicker({ value, onChange, required, minDate }: Props) {
 
       {/* Footer */}
       <div className="mt-3 pt-2.5 border-t border-gray-100 flex items-center justify-between">
-        <span className="text-xs text-gray-400 capitalize">
+        <span className="text-xs text-gray-400 inline-block first-letter:uppercase">
           {selected
             ? format(selected, "EEEE, d 'de' MMMM", { locale: ptBR })
             : "Nenhuma data selecionada"}
@@ -207,7 +207,7 @@ export function DatePicker({ value, onChange, required, minDate }: Props) {
         className={`w-full flex items-center gap-2.5 px-3 py-2.5 border rounded-xl text-sm transition-all duration-150 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
           open
             ? "border-indigo-400 ring-2 ring-indigo-100"
-            : "border-gray-200 hover:border-gray-300"
+            : "border-control hover:border-gray-600"
         }`}
       >
         <svg
@@ -223,7 +223,7 @@ export function DatePicker({ value, onChange, required, minDate }: Props) {
             d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
           />
         </svg>
-        <span className={selected ? "text-gray-900 font-medium capitalize" : "text-gray-400"}>
+        <span className={selected ? "text-gray-900 font-medium inline-block first-letter:uppercase" : "text-gray-400"}>
           {selected
             ? format(selected, "d 'de' MMMM 'de' yyyy", { locale: ptBR })
             : "Selecione uma data"}

@@ -9,6 +9,7 @@ import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import type { AppointmentStatus, Prisma } from "@/generated/prisma/client";
 import { addDays, clinicNow, dateToDb, toInstant } from "@/lib/clinic-time";
+import { CLINIC_NAME } from "@/lib/clinic";
 import { prisma } from "@/lib/prisma";
 import { utcDateToLocal, utcTimeToLocal } from "@/lib/time";
 import type { AppointmentWithRelations } from "@/types";
@@ -61,8 +62,8 @@ function statusMessage(appointment: AppointmentWithRelations): string {
       `Olá, ${patient.user.name}! Sua consulta foi agendada.\n\n` +
       `📅 *Data:* ${formatDate(appointment.date)}\n` +
       `🕐 *Horário:* ${formatTime(appointment.startTime)}\n` +
-      `👨‍⚕️ *Dentista:* ${dentist.user.name}\n` +
-      `🦷 *Especialidade:* ${dentist.specialty}\n\n` +
+      `👤 *Profissional:* ${dentist.user.name}\n` +
+      `🩺 *Especialidade:* ${dentist.specialty}\n\n` +
       `_Caso precise remarcar, entre em contato conosco._`
     );
   }
@@ -70,8 +71,21 @@ function statusMessage(appointment: AppointmentWithRelations): string {
     `📋 *Atualização do Agendamento*\n\n` +
     `Olá, ${patient.user.name}!\n` +
     `O status do seu agendamento foi atualizado para: *${STATUS_LABELS[status as AppointmentStatus]}*.\n\n` +
-    `_Clínica Dental_`
+    `_${CLINIC_NAME}_`
   );
+}
+
+/** Ends a reminder when the assistant can read the answer. */
+export const ATTENDANCE_QUESTION =
+  "Você vem? Responda *SIM* para confirmar, ou escreva para remarcar ou cancelar.";
+
+/** While a person handles the conversation, or after PARAR, nobody reads an answer. */
+async function withoutUnreadQuestion(phone: string, message: string, now: Date) {
+  if (!message.endsWith(ATTENDANCE_QUESTION)) return message;
+  const paused = await prisma.assistantConversation.count({
+    where: { phone: { in: phoneVariants(phone) }, pausedUntil: { gt: now } },
+  });
+  return paused ? message.slice(0, -ATTENDANCE_QUESTION.length).trimEnd() : message;
 }
 
 const reminderMessage = (
@@ -81,10 +95,10 @@ const reminderMessage = (
   `⏰ *Lembrete de Consulta*\n\n` +
   `Olá, ${patient.user.name}! Sua consulta é amanhã.\n\n` +
   `🕐 *Horário:* ${formatTime(startTime)}\n` +
-  `👨‍⚕️ *Dentista:* ${dentist.user.name}\n\n` +
+  `👤 *Profissional:* ${dentist.user.name}\n\n` +
   (askAttendance
-    ? `Você vem? Responda *SIM* para confirmar, ou escreva para remarcar ou cancelar.`
-    : `_Não se esqueça! Clínica Dental_`);
+    ? ATTENDANCE_QUESTION
+    : `_Não se esqueça! ${CLINIC_NAME}_`);
 
 /** Drops messages that a change just made out of date. Returns how many. */
 export async function dropWaitingNews(tx: Tx, appointmentId: string): Promise<number> {
@@ -196,7 +210,10 @@ export async function deliverNotifications({
     }
 
     try {
-      await sendWhatsApp(next.phone, next.message);
+      await sendWhatsApp(
+        next.phone,
+        await withoutUnreadQuestion(next.phone, next.message, now())
+      );
     } catch (err) {
       const giveUp = next.attempts >= MAX_ATTEMPTS;
       reportError("whatsapp delivery", err, { id: next.id, attempt: next.attempts });
