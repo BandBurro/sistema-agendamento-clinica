@@ -8,6 +8,7 @@ const config: Config = {
   testEnvironment: "jsdom",
   setupFilesAfterEnv: ["<rootDir>/jest.setup.ts"],
   moduleNameMapper: {
+    "^@/auth$": "<rootDir>/auth",
     "^@/(.*)$": "<rootDir>/src/$1",
   },
   collectCoverageFrom: [
