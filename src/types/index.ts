@@ -22,20 +22,21 @@ export interface AppointmentWithRelations {
   patient: {
     id: string;
     phone: string;
-    user: { id: string; name: string; email: string };
+    user: { id: string; name: string; email: string | null };
   };
   dentist: {
     id: string;
     specialty: string;
-    user: { id: string; name: string; email: string };
+    user: { id: string; name: string; email: string | null };
   };
+  service?: { id: string; name: string } | null;
 }
 
 export interface DentistWithUser {
   id: string;
   specialty: string;
   workingHours: WorkingHour[];
-  user: { id: string; name: string; email: string };
+  user: { id: string; name: string; email: string | null };
 }
 
 export interface PatientWithUser {
@@ -43,7 +44,7 @@ export interface PatientWithUser {
   phone: string;
   dateOfBirth: Date;
   medicalNotes: string | null;
-  user: { id: string; name: string; email: string };
+  user: { id: string; name: string; email: string | null };
 }
 
 export const STATUS_COLORS: Record<AppointmentStatus, string> = {

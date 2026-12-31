@@ -56,7 +56,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           omit: { password: false, verifyToken: false },
         });
 
-        if (!user) return null;
+        // Someone registered without a login has no password
+        if (!user?.password) return null;
 
         const passwordMatch = await bcrypt.compare(credentials.password as string, user.password);
 
@@ -68,7 +69,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         return {
           id: user.id,
-          email: user.email,
+          email: user.email ?? "",
           name: user.name,
           role: user.role as Role,
           passwordChangedAt: user.passwordChangedAt?.getTime() ?? 0,

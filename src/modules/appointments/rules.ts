@@ -62,3 +62,6 @@ export function freeSlots(input: {
     .filter((slot) => !notBefore || slot.start >= notBefore)
     .filter((slot) => !booked.some((b) => overlaps(slot, b)));
 }
+
+/** A dentist's profile before an admin fills it. Without hours nobody can book them. */
+export const NEW_DENTIST = { specialty: "Clínica Geral", workingHours: [] };

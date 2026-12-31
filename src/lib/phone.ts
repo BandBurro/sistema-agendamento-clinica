@@ -21,3 +21,9 @@ export function phoneVariants(phone: string): string[] {
   if (subscriber.length === 8 && /^[6-9]/.test(subscriber)) numbers.add(`${area}9${subscriber}`);
   return [...numbers].flatMap((n) => [`55${n}`, n]);
 }
+
+/** Digits with the country code, as stored. Area code 55 is not taken for the country's. */
+export const toStoredPhone = (phone: string) => {
+  const digits = phone.replace(/\D/g, "");
+  return digits.length > 11 ? digits : `55${digits}`;
+};

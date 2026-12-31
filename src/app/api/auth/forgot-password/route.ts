@@ -46,7 +46,7 @@ async function sendLink(email: string) {
     where: { email: { equals: email, mode: "insensitive" } },
     omit: { verifyToken: false },
   });
-  if (!user) return;
+  if (!user?.email) return;
 
   const token = randomBytes(32).toString("hex");
   if (user.active) {

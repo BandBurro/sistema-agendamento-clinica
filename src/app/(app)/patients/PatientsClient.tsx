@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -11,13 +11,15 @@ import { utcDateToLocal } from "@/lib/time";
 interface PatientRow {
   id: string;
   phone: string;
-  user: { id: string; name: string; email: string; active: boolean };
+  user: { id: string; name: string; email: string | null; active: boolean };
   appointments: { status: AppointmentStatus; date: Date | string }[];
 }
 
 interface Props {
-  patients: PatientRow[];
+  initial: { patients: PatientRow[]; total: number };
 }
+
+const PER_PAGE = 50; // PATIENTS_PER_PAGE on the server
 
 function NoBadge() {
   return (
@@ -45,24 +47,33 @@ function SearchIcon() {
   );
 }
 
-export function PatientsClient({ patients: initialPatients }: Props) {
-  const [patients, setPatients] = useState(initialPatients);
+export function PatientsClient({ initial }: Props) {
+  const [{ patients, total }, setResult] = useState(initial);
   const [search, setSearch] = useState("");
+  /** The search the list on screen answers. */
+  const [shown, setShown] = useState("");
+  const [page, setPage] = useState(1);
   const [showNewPatient, setShowNewPatient] = useState(false);
+  const latest = useRef(0);
 
-  async function refreshPatients() {
-    const res = await fetch("/api/patients");
-    if (res.ok) setPatients(await res.json());
+  async function load(query: string, toPage: number) {
+    const request = ++latest.current;
+    const params = new URLSearchParams({ q: query, page: String(toPage) });
+    const res = await fetch(`/api/patients?${params}`);
+    // A slow answer must not replace a newer one
+    if (!res.ok || request !== latest.current) return;
+    setResult(await res.json());
+    setShown(query);
+    setPage(toPage);
   }
 
-  const filtered = patients.filter((p) => {
-    const q = search.toLowerCase();
-    return (
-      p.user.name.toLowerCase().includes(q) ||
-      p.user.email.toLowerCase().includes(q) ||
-      p.phone.includes(q)
-    );
-  });
+  useEffect(() => {
+    if (search.trim() === shown) return;
+    const timer = setTimeout(() => load(search.trim(), 1), 250);
+    return () => clearTimeout(timer);
+  }, [search, shown]);
+
+  const pages = Math.max(1, Math.ceil(total / PER_PAGE));
 
   return (
     <div className="h-full overflow-y-auto px-6 py-6 space-y-6">
@@ -71,8 +82,9 @@ export function PatientsClient({ patients: initialPatients }: Props) {
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Pacientes</h1>
           <p className="text-sm text-gray-500 mt-0.5">
-            {patients.length} paciente{patients.length !== 1 ? "s" : ""} cadastrado
-            {patients.length !== 1 ? "s" : ""}
+            {total} paciente{total !== 1 ? "s" : ""}{" "}
+            {shown ? "encontrado" : "cadastrado"}
+            {total !== 1 ? "s" : ""}
           </p>
         </div>
         <button
@@ -115,16 +127,16 @@ export function PatientsClient({ patients: initialPatients }: Props) {
               </tr>
             </thead>
             <tbody>
-              {filtered.length === 0 ? (
+              {patients.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="px-6 py-12 text-center text-gray-400 text-sm">
-                    {search
+                    {shown
                       ? "Nenhum paciente encontrado para essa busca."
                       : "Nenhum paciente cadastrado ainda."}
                   </td>
                 </tr>
               ) : (
-                filtered.map((patient) => {
+                patients.map((patient) => {
                   const lastAppt = patient.appointments[0] ?? null;
                   return (
                     <tr
@@ -144,7 +156,7 @@ export function PatientsClient({ patients: initialPatients }: Props) {
                       </td>
 
                       {/* Email */}
-                      <td className="px-6 py-3 text-gray-500">{patient.user.email}</td>
+                      <td className="px-6 py-3 text-gray-500">{patient.user.email ?? "—"}</td>
 
                       {/* Telefone */}
                       <td className="px-6 py-3 text-gray-500">{patient.phone || "—"}</td>
@@ -169,13 +181,33 @@ export function PatientsClient({ patients: initialPatients }: Props) {
         </div>
       </div>
 
+      {pages > 1 && (
+        <div className="flex items-center justify-end gap-3 text-sm text-gray-500">
+          <button
+            onClick={() => load(shown, page - 1)}
+            disabled={page === 1}
+            className="px-3 py-1.5 border border-gray-300 rounded-lg disabled:opacity-40"
+          >
+            Anterior
+          </button>
+          Página {page} de {pages}
+          <button
+            onClick={() => load(shown, page + 1)}
+            disabled={page === pages}
+            className="px-3 py-1.5 border border-gray-300 rounded-lg disabled:opacity-40"
+          >
+            Próxima
+          </button>
+        </div>
+      )}
+
       {/* Modal de novo paciente */}
       {showNewPatient && (
         <NewPatientModal
           onClose={() => setShowNewPatient(false)}
           onCreated={() => {
             setShowNewPatient(false);
-            refreshPatients();
+            load(shown, page);
           }}
         />
       )}

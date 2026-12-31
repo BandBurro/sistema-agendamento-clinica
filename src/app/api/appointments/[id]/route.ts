@@ -1,5 +1,7 @@
 import { after, NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { audit } from "@/lib/audit";
+import { APPOINTMENT_INCLUDE } from "@/modules/appointments/include";
 import { dateToDb, timeToDb } from "@/lib/clinic-time";
 import {
   assertNoClash,
@@ -15,15 +17,7 @@ import type { AppointmentWithRelations } from "@/types";
 import { VALID_TRANSITIONS } from "@/types";
 import type { AppointmentStatus } from "@/generated/prisma/client";
 
-const APPOINTMENT_INCLUDE = {
-  patient: { include: { user: { select: { id: true, name: true, email: true } } } },
-  dentist: { include: { user: { select: { id: true, name: true, email: true } } } },
-};
-
-export async function GET(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { session, error } = await requireAuth();
   if (error) return error;
 
@@ -40,10 +34,7 @@ export async function GET(
   return NextResponse.json(appointment);
 }
 
-export async function PATCH(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   // Patients request appointments but never edit them
   const { session, error } = await requireAuth(["ADMIN", "RECEPTIONIST", "DENTIST"]);
   if (error) return error;
@@ -53,6 +44,12 @@ export async function PATCH(
   try {
     const body = await req.json();
     const { status, notes, date, startTime, endTime } = body;
+    if (
+      (status && !(status in VALID_TRANSITIONS)) ||
+      (notes != null && typeof notes !== "string")
+    ) {
+      return NextResponse.json({ error: "Dados inválidos." }, { status: 400 });
+    }
 
     const existing = await prisma.appointment.findUnique({
       where: { id },
@@ -130,6 +127,14 @@ export async function PATCH(
           statusChanged,
         });
       }
+      await audit(tx, session!.user.id, "update", "appointment", id, {
+        ...(statusChanged && { status: [existing.status, changed.status] }),
+        ...(moved && {
+          from: `${current.date} ${current.start}`,
+          to: `${place.date} ${place.start}`,
+        }),
+        ...(notes !== undefined && { notes: "changed" }),
+      });
       return changed;
     });
 
@@ -146,14 +151,18 @@ export async function PATCH(
   }
 }
 
-export async function DELETE(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  const { error } = await requireAuth(["ADMIN", "RECEPTIONIST"]);
+export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { session, error } = await requireAuth(["ADMIN", "RECEPTIONIST"]);
   if (error) return error;
 
   const { id } = await params;
-  await prisma.appointment.delete({ where: { id } });
+  await prisma.$transaction(async (tx) => {
+    const { patientId, dentistId, date } = await tx.appointment.delete({ where: { id } });
+    await audit(tx, session!.user.id, "delete", "appointment", id, {
+      patientId,
+      dentistId,
+      date: date.toISOString().slice(0, 10),
+    });
+  });
   return NextResponse.json({ ok: true });
 }

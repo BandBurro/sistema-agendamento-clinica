@@ -10,6 +10,7 @@ jest.mock("@/lib/prisma", () => {
   const appointment = { findUnique: jest.fn(), update: jest.fn(), delete: jest.fn() };
   const tx = {
     appointment: { ...appointment, findUniqueOrThrow: appointment.findUnique },
+    auditLog: { create: jest.fn() },
   };
   return {
     prisma: { appointment, $transaction: (work: (t: typeof tx) => unknown) => work(tx) },

@@ -157,6 +157,13 @@ export function AppointmentDetailPanel({
         {/* Divider */}
         <div className="border-t border-gray-200" />
 
+        {appointment.service && (
+          <div>
+            <p className="text-xs text-gray-400 uppercase tracking-wide mb-0.5">Serviço</p>
+            <p className="text-sm font-medium text-gray-800">{appointment.service.name}</p>
+          </div>
+        )}
+
         {/* Notes */}
         {appointment.notes && (
           <div>

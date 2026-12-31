@@ -67,6 +67,14 @@ Appointment dates and times are stored as the clinic's wall clock in UTC fields.
 
 Database tests need `TEST_DATABASE_URL` (a disposable database with migrations applied) and are skipped without it.
 
+### Clinic Data
+
+- Patients need no login: `User.email` and `User.password` are null for people staff registered without one.
+- `Service` (duration, price) and `TimeOff` (one dentist, or the whole clinic when `dentistId` is null). Time off blocks every booking through `src/modules/appointments/time-off.ts`.
+- Changes to appointments, people, services and time off are recorded with `audit(tx, …)` from `src/lib/audit.ts`. Never put health information in its details.
+- Deleting a user, patient or dentist who still has records is refused by the database. Deactivate people instead.
+- Validate request bodies with the schemas in `src/lib/validations/`.
+
 ### External Services
 
 `src/services/viacep.ts` — public ViaCEP API wrapper used during patient registration to auto-fill address fields from a Brazilian CEP. Public API, no secret required. Returns `null` on any failure (malformed CEP, not-found `{ erro: true }`, non-200 status, or network error) so the form falls back to manual entry.

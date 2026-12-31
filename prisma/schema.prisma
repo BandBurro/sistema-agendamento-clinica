@@ -34,8 +34,9 @@ enum NotificationStatus {
 
 model User {
   id                String    @id @default(cuid())
-  email             String    @unique
-  password          String
+  /// Null for someone staff registered without a login
+  email             String?   @unique
+  password          String?
   name              String
   role              Role      @default(PATIENT)
   active            Boolean   @default(true)
@@ -69,8 +70,9 @@ model Dentist {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user         User          @relation(fields: [userId], references: [id], onDelete: Restrict)
   appointments Appointment[]
+  timeOff      TimeOff[]
 }
 
 model Patient {
@@ -89,7 +91,7 @@ model Patient {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user         User          @relation(fields: [userId], references: [id], onDelete: Restrict)
   appointments Appointment[]
 }
 
@@ -104,15 +106,63 @@ model Appointment {
   notes          String?
   /// Set by callers that may retry, so a retry cannot book twice
   idempotencyKey String?           @unique
+  serviceId      String?
   createdAt      DateTime          @default(now())
   updatedAt      DateTime          @updatedAt
 
-  patient       Patient        @relation(fields: [patientId], references: [id], onDelete: Cascade)
-  dentist       Dentist        @relation(fields: [dentistId], references: [id], onDelete: Cascade)
+  patient       Patient        @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  dentist       Dentist        @relation(fields: [dentistId], references: [id], onDelete: Restrict)
+  service       Service?       @relation(fields: [serviceId], references: [id], onDelete: SetNull)
   notifications Notification[]
 
   @@index([dentistId, date])
   @@index([patientId, date])
+}
+
+/// Something the clinic offers, with how long it takes
+model Service {
+  id              String   @id @default(cuid())
+  name            String   @unique
+  durationMinutes Int
+  priceCents      Int?
+  active          Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  appointments Appointment[]
+}
+
+/// Days or hours without appointments
+model TimeOff {
+  id        String    @id @default(cuid())
+  /// Null closes the whole clinic
+  dentistId String?
+  startDate DateTime  @db.Date
+  endDate   DateTime  @db.Date
+  /// Both null for the whole day; otherwise the same hours on each day
+  startTime DateTime? @db.Time
+  endTime   DateTime? @db.Time
+  reason    String?
+  createdAt DateTime  @default(now())
+
+  dentist Dentist? @relation(fields: [dentistId], references: [id], onDelete: Cascade)
+
+  @@index([startDate, endDate])
+}
+
+/// Who changed what. No relations, so that nothing can delete the history
+model AuditLog {
+  id        String   @id @default(cuid())
+  /// Null when the WhatsApp assistant did it
+  actorId   String?
+  action    String
+  entity    String
+  entityId  String
+  details   Json?
+  createdAt DateTime @default(now())
+
+  @@index([entity, entityId])
+  @@index([createdAt])
 }
 
 /// A WhatsApp message about an appointment, queued until it is sent

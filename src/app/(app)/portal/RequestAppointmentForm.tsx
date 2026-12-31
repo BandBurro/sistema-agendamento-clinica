@@ -59,11 +59,11 @@ export function RequestAppointmentForm({ patientId, onCreated }: Props) {
   }
 
   // Generate available time slots
-  const TIME_SLOTS = Array.from({ length: 20 }, (_, i) => {
+  const TIME_SLOTS = Array.from({ length: 21 }, (_, i) => {
     const hour = Math.floor(i / 2) + 8;
     const min = i % 2 === 0 ? "00" : "30";
     return `${String(hour).padStart(2, "0")}:${min}`;
-  }).filter((t) => t < "18:00");
+  });
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
@@ -106,7 +106,7 @@ export function RequestAppointmentForm({ patientId, onCreated }: Props) {
             className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
           >
             <option value="">Horário</option>
-            {TIME_SLOTS.map((t) => (
+            {TIME_SLOTS.slice(0, -1).map((t) => (
               <option key={t} value={t}>
                 {t}
               </option>

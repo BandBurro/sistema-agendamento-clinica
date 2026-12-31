@@ -1,92 +1,73 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import bcrypt from "bcryptjs";
+import { audit } from "@/lib/audit";
 import { requireAuth } from "@/lib/auth-helpers";
+import { dateToDb } from "@/lib/clinic-time";
+import { toStoredPhone } from "@/lib/phone";
+import { prisma } from "@/lib/prisma";
+import { firstIssue, patientSchema } from "@/lib/validations/clinic";
+import { listPatients } from "@/modules/patients/list";
 
-export async function GET() {
+/**
+ * One page of patients: `?q=` searches name, email and phone, `?page=` pages.
+ * `?view=names` returns every id and name instead, for the booking form.
+ */
+export async function GET(req: NextRequest) {
   const { error } = await requireAuth(["ADMIN", "RECEPTIONIST", "DENTIST"]);
   if (error) return error;
 
-  const patients = await prisma.patient.findMany({
-    include: {
-      user: { select: { id: true, name: true, email: true, active: true } },
-      appointments: {
-        orderBy: { date: "desc" },
-        take: 1,
-        select: { status: true, date: true },
-      },
-    },
-    orderBy: { user: { name: "asc" } },
-  });
-
-  return NextResponse.json(patients);
+  const params = req.nextUrl.searchParams;
+  if (params.get("view") === "names") {
+    const names = await prisma.patient.findMany({
+      select: { id: true, user: { select: { name: true } } },
+      orderBy: { user: { name: "asc" } },
+    });
+    return NextResponse.json(names);
+  }
+  const page = Math.max(1, Math.floor(Number(params.get("page"))) || 1);
+  return NextResponse.json(await listPatients(params.get("q") ?? "", page));
 }
 
 export async function POST(req: NextRequest) {
-  const { error } = await requireAuth(["ADMIN", "RECEPTIONIST"]);
+  const { session, error } = await requireAuth(["ADMIN", "RECEPTIONIST"]);
   if (error) return error;
 
+  const parsed = patientSchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json({ error: firstIssue(parsed.error) }, { status: 400 });
+  }
+  const { name, email, password, phone, dateOfBirth, ...details } = parsed.data;
+
   try {
-    const body = await req.json();
-    const {
-      name,
-      email,
-      password,
-      phone,
-      dateOfBirth,
-      medicalNotes,
-      cep,
-      logradouro,
-      numero,
-      complemento,
-      bairro,
-      cidade,
-      uf,
-    } = body;
-
-    if (!name || !email || !password || !phone || !dateOfBirth) {
-      return NextResponse.json({ error: "Campos obrigatórios ausentes." }, { status: 400 });
-    }
-
-    const existing = await prisma.user.findUnique({ where: { email } });
-    if (existing) {
+    if (email && (await prisma.user.findUnique({ where: { email } }))) {
       return NextResponse.json({ error: "Email já em uso." }, { status: 409 });
     }
-
-    const bcrypt = await import("bcryptjs");
-    const hashedPassword = await bcrypt.hash(password, 12);
-
-    const blankToNull = (v: unknown) =>
-      typeof v === "string" && v.trim() ? v.trim() : null;
-    const cepDigits = typeof cep === "string" ? cep.replace(/\D/g, "") : "";
-    const phoneDigits = typeof phone === "string" ? phone.replace(/\D/g, "") : "";
-    const normalizedPhone = phoneDigits.startsWith("55") ? phoneDigits : "55" + phoneDigits;
-    const ufClean =
-      typeof uf === "string" && uf.trim() ? uf.trim().toUpperCase() : null;
-
-    const user = await prisma.user.create({
-      data: {
-        name,
-        email,
-        password: hashedPassword,
-        role: "PATIENT",
-        patient: {
-          create: {
-            phone: normalizedPhone,
-            dateOfBirth: new Date(dateOfBirth),
-            medicalNotes: blankToNull(medicalNotes),
-            cep: cepDigits.length === 8 ? cepDigits : null,
-            logradouro: blankToNull(logradouro),
-            numero: blankToNull(numero),
-            complemento: blankToNull(complemento),
-            bairro: blankToNull(bairro),
-            cidade: blankToNull(cidade),
-            uf: ufClean && /^[A-Z]{2}$/.test(ufClean) ? ufClean : null,
+    const hash = password ? await bcrypt.hash(password, 12) : null;
+    const user = await prisma.$transaction(async (tx) => {
+      const created = await tx.user.create({
+        data: {
+          name,
+          email,
+          password: hash,
+          role: "PATIENT",
+          patient: {
+            create: {
+              phone: toStoredPhone(phone),
+              dateOfBirth: dateToDb(dateOfBirth),
+              ...details,
+            },
           },
         },
-      },
-      include: { patient: true },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          patient: { select: { id: true, phone: true } },
+        },
+      });
+      await audit(tx, session!.user.id, "create", "patient", created.patient!.id);
+      return created;
     });
-
     return NextResponse.json(user, { status: 201 });
   } catch (err) {
     console.error("[patients POST]", err);

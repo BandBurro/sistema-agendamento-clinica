@@ -2,10 +2,12 @@
 
 import { useState, useEffect } from "react";
 import { format } from "date-fns";
+import { ptBR } from "date-fns/locale";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { DatePicker } from "@/components/ui/DatePicker";
-import type { DentistWithUser, PatientWithUser } from "@/types";
+import { fromMinutes, toMinutes } from "@/lib/clinic-time";
+import type { DentistWithUser } from "@/types";
 
 interface Props {
   dentists: DentistWithUser[];
@@ -20,7 +22,11 @@ interface Props {
 }
 
 export function NewAppointmentModal({ dentists, prefill, onClose, onCreated }: Props) {
-  const [patients, setPatients] = useState<PatientWithUser[]>([]);
+  const [patients, setPatients] = useState<{ id: string; user: { name: string } }[]>([]);
+  const [services, setServices] = useState<{ id: string; name: string; durationMinutes: number }[]>(
+    []
+  );
+  const [serviceId, setServiceId] = useState("");
   const [patientId, setPatientId] = useState("");
   const [dentistId, setDentistId] = useState(prefill.dentistId);
   const [date, setDate] = useState(prefill.date);
@@ -31,16 +37,28 @@ export function NewAppointmentModal({ dentists, prefill, onClose, onCreated }: P
   const [error, setError] = useState("");
 
   useEffect(() => {
-    fetch("/api/patients")
-      .then((r) => r.json())
+    fetch("/api/patients?view=names")
+      .then((r) => (r.ok ? r.json() : []))
       .then(setPatients);
+    fetch("/api/services")
+      .then((r) => (r.ok ? r.json() : []))
+      .then(setServices);
   }, []);
 
-  const TIME_SLOTS = Array.from({ length: 20 }, (_, i) => {
+  /** The end follows the service's length whenever the start or the service changes. */
+  function plan(start: string, id: string) {
+    setStartTime(start);
+    setServiceId(id);
+    const service = services.find((s) => s.id === id);
+    if (service) setEndTime(fromMinutes(Math.min(toMinutes(start) + service.durationMinutes, 1439)));
+  }
+
+  const TIME_SLOTS = Array.from({ length: 21 }, (_, i) => {
     const hour = Math.floor(i / 2) + 8;
     const min = i % 2 === 0 ? "00" : "30";
     return `${String(hour).padStart(2, "0")}:${min}`;
-  }).filter((t) => t < "18:00");
+  });
+  const ends = [...new Set([...TIME_SLOTS, endTime])].filter((t) => t > startTime).sort();
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -52,7 +70,7 @@ export function NewAppointmentModal({ dentists, prefill, onClose, onCreated }: P
       const res = await fetch("/api/appointments", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ patientId, dentistId, date, startTime, endTime, notes }),
+        body: JSON.stringify({ patientId, dentistId, date, startTime, endTime, notes, serviceId }),
       });
 
       if (!res.ok) {
@@ -79,7 +97,7 @@ export function NewAppointmentModal({ dentists, prefill, onClose, onCreated }: P
           <div>
             <DialogTitle className="font-semibold text-gray-900 text-lg">Novo Agendamento</DialogTitle>
             <DialogDescription className="text-sm text-gray-500 mt-0.5">
-              {format(new Date(date + "T12:00:00"), "d 'de' MMMM")} · {startTime}–{endTime}
+              {format(new Date(date + "T12:00:00"), "d 'de' MMMM", { locale: ptBR })} · {startTime}–{endTime}
             </DialogDescription>
           </div>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600 hover:bg-gray-100 w-8 h-8 flex items-center justify-center rounded-lg transition-all text-xl leading-none">×</button>
@@ -115,6 +133,24 @@ export function NewAppointmentModal({ dentists, prefill, onClose, onCreated }: P
             </select>
           </div>
 
+          {services.length > 0 && (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                Serviço <span className="text-gray-400">(opcional)</span>
+              </label>
+              <select
+                value={serviceId}
+                onChange={(e) => plan(startTime, e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
+              >
+                <option value="">Nenhum</option>
+                {services.map((s) => (
+                  <option key={s.id} value={s.id}>{s.name} ({s.durationMinutes} min)</option>
+                ))}
+              </select>
+            </div>
+          )}
+
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1.5">Data</label>
             <DatePicker value={date} onChange={setDate} required minDate={format(new Date(), "yyyy-MM-dd")} />
@@ -125,11 +161,11 @@ export function NewAppointmentModal({ dentists, prefill, onClose, onCreated }: P
               <label className="block text-sm font-medium text-gray-700 mb-1.5">Início</label>
               <select
                 value={startTime}
-                onChange={(e) => setStartTime(e.target.value)}
+                onChange={(e) => plan(e.target.value, serviceId)}
                 required
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
               >
-                {TIME_SLOTS.map((t) => <option key={t} value={t}>{t}</option>)}
+                {TIME_SLOTS.slice(0, -1).map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
             </div>
             <div>
@@ -140,7 +176,7 @@ export function NewAppointmentModal({ dentists, prefill, onClose, onCreated }: P
                 required
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
               >
-                {TIME_SLOTS.filter((t) => t > startTime).map((t) => (
+                {ends.map((t) => (
                   <option key={t} value={t}>{t}</option>
                 ))}
               </select>

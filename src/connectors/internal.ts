@@ -19,7 +19,9 @@ import {
   timeToDb,
 } from "@/lib/clinic-time";
 import { phoneVariants } from "@/lib/phone";
+import { audit } from "@/lib/audit";
 import { lockCalendar, toRange } from "@/modules/appointments/booking";
+import { loadTimeOff } from "@/modules/appointments/time-off";
 import { freeSlots, overlaps, parseWorkingHours } from "@/modules/appointments/rules";
 import {
   bookInputSchema,
@@ -160,6 +162,7 @@ export function createInternalConnector(options: InternalConnectorOptions): Sche
           },
         });
 
+        const timeOff = await prisma.$transaction((tx) => loadTimeOff(tx, from, input.to));
         const slots: Slot[] = [];
         for (let date = from; date <= input.to; date = addDays(date, 1)) {
           if (isClosed(date)) continue;
@@ -167,7 +170,10 @@ export function createInternalConnector(options: InternalConnectorOptions): Sche
             const free = freeSlots({
               date,
               workingHours: parseWorkingHours(dentist.workingHours),
-              booked: dentist.appointments.filter((a) => dateFromDb(a.date) === date).map(toRange),
+              booked: [
+                ...dentist.appointments.filter((a) => dateFromDb(a.date) === date).map(toRange),
+                ...timeOff(dentist.id, date),
+              ],
               slotMinutes: options.slotMinutes,
               notBefore: date === first.date ? first.time : undefined,
             });
@@ -206,6 +212,7 @@ export function createInternalConnector(options: InternalConnectorOptions): Sche
               },
             },
           });
+          const timeOff = await loadTimeOff(tx, input.date, input.date);
           const isFree =
             dentist.user.active &&
             input.date >= first.date &&
@@ -213,7 +220,10 @@ export function createInternalConnector(options: InternalConnectorOptions): Sche
             freeSlots({
               date: input.date,
               workingHours: parseWorkingHours(dentist.workingHours),
-              booked: dentist.appointments.map(toRange),
+              booked: [
+                ...dentist.appointments.map(toRange),
+                ...timeOff(input.professionalId, input.date),
+              ],
               slotMinutes: options.slotMinutes,
               notBefore: input.date === first.date ? first.time : undefined,
             }).some((s) => s.start === input.start && s.end === input.end);
@@ -251,6 +261,7 @@ export function createInternalConnector(options: InternalConnectorOptions): Sche
             },
             include: APPOINTMENT_INCLUDE,
           });
+          await audit(tx, null, "create", "appointment", created.id, { via: "whatsapp" });
           return toAppointment(created);
         });
       }),

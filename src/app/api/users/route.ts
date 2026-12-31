@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-helpers";
 import bcrypt from "bcryptjs";
+import { audit } from "@/lib/audit";
+import { createStaffSchema, firstIssue } from "@/lib/validations/clinic";
+import { NEW_DENTIST } from "@/modules/appointments/rules";
 
 export async function GET() {
   const { error } = await requireAuth(["ADMIN"]);
@@ -23,29 +26,34 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const { error } = await requireAuth(["ADMIN"]);
+  const { session, error } = await requireAuth(["ADMIN"]);
   if (error) return error;
 
+  const parsed = createStaffSchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json({ error: firstIssue(parsed.error) }, { status: 400 });
+  }
+  const { name, email, password, role } = parsed.data;
+
   try {
-    const body = await req.json();
-    const { name, email, password, role } = body;
-
-    if (!name || !email || !password || !role) {
-      return NextResponse.json({ error: "Campos obrigatórios ausentes." }, { status: 400 });
-    }
-
-    const existing = await prisma.user.findUnique({ where: { email } });
-    if (existing) {
+    if (await prisma.user.findUnique({ where: { email } })) {
       return NextResponse.json({ error: "Email já em uso." }, { status: 409 });
     }
-
-    const hashedPassword = await bcrypt.hash(password, 12);
-
-    const user = await prisma.user.create({
-      data: { name, email, password: hashedPassword, role },
-      select: { id: true, name: true, email: true, role: true, active: true },
+    const hash = await bcrypt.hash(password, 12);
+    const user = await prisma.$transaction(async (tx) => {
+      const created = await tx.user.create({
+        data: {
+          name,
+          email,
+          password: hash,
+          role,
+          ...(role === "DENTIST" && { dentist: { create: NEW_DENTIST } }),
+        },
+        select: { id: true, name: true, email: true, role: true, active: true },
+      });
+      await audit(tx, session!.user.id, "create", "user", created.id, { role });
+      return created;
     });
-
     return NextResponse.json(user, { status: 201 });
   } catch (err) {
     console.error("[users POST]", err);
