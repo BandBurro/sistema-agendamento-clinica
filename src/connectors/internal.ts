@@ -19,14 +19,14 @@ import {
   timeToDb,
 } from "@/lib/clinic-time";
 import { phoneVariants } from "@/lib/phone";
-import { freeSlots, overlaps } from "@/modules/appointments/rules";
+import { lockCalendar, toRange } from "@/modules/appointments/booking";
+import { freeSlots, overlaps, parseWorkingHours } from "@/modules/appointments/rules";
 import {
   bookInputSchema,
   CONTRACT_VERSION,
   findPatientsByPhoneInputSchema,
   findSlotsInputSchema,
   listAppointmentsInputSchema,
-  localTimeSchema,
   SchedulingError,
   type Appointment,
   type AppointmentStatus,
@@ -56,11 +56,6 @@ const STATUS_FROM_DB: Record<DbStatus, AppointmentStatus> = {
   CANCELLED: "cancelled",
 };
 
-// Dentist.workingHours is untyped JSON; a malformed entry must not offer bad slots
-const workingHoursSchema = z
-  .array(z.object({ day: z.string(), start: localTimeSchema, end: localTimeSchema }))
-  .catch([]);
-
 const DENTIST_INCLUDE = { user: { select: { name: true } } } as const;
 const APPOINTMENT_INCLUDE = { dentist: { include: DENTIST_INCLUDE } } as const;
 
@@ -75,11 +70,6 @@ const toAppointment = (a: DbAppointment): Appointment => ({
   end: timeFromDb(a.endTime),
   status: STATUS_FROM_DB[a.status],
   attendanceConfirmed: false,
-});
-
-const toRange = (a: { startTime: Date; endTime: Date }) => ({
-  start: timeFromDb(a.startTime),
-  end: timeFromDb(a.endTime),
 });
 
 function parse<T extends z.ZodType>(schema: T, input: unknown): z.output<T> {
@@ -146,7 +136,7 @@ export function createInternalConnector(options: InternalConnectorOptions): Sche
           orderBy: { user: { name: "asc" } },
         });
         return dentists
-          .filter((d) => workingHoursSchema.parse(d.workingHours).length > 0)
+          .filter((d) => parseWorkingHours(d.workingHours).length > 0)
           .map((d) => ({ id: d.id, name: d.user.name, specialty: d.specialty }));
       }),
 
@@ -176,7 +166,7 @@ export function createInternalConnector(options: InternalConnectorOptions): Sche
           for (const dentist of dentists) {
             const free = freeSlots({
               date,
-              workingHours: workingHoursSchema.parse(dentist.workingHours),
+              workingHours: parseWorkingHours(dentist.workingHours),
               booked: dentist.appointments.filter((a) => dateFromDb(a.date) === date).map(toRange),
               slotMinutes: options.slotMinutes,
               notBefore: date === first.date ? first.time : undefined,
@@ -195,13 +185,7 @@ export function createInternalConnector(options: InternalConnectorOptions): Sche
       guarded(async () => {
         const input = parse(bookInputSchema, raw);
         return prisma.$transaction(async (tx) => {
-          // Locking the dentist, then the patient, makes the checks below hold
-          // until the insert: a second booking waits here and sees this one.
-          const dentists = await tx.$queryRaw<{ id: string }[]>`
-            SELECT "id" FROM "Dentist" WHERE "id" = ${input.professionalId} FOR UPDATE`;
-          const patients = await tx.$queryRaw<{ id: string }[]>`
-            SELECT "id" FROM "Patient" WHERE "id" = ${input.patientId} FOR UPDATE`;
-          if (!dentists.length || !patients.length) {
+          if (!(await lockCalendar(tx, input.professionalId, input.patientId))) {
             throw new SchedulingError("NOT_FOUND", "Unknown professional or patient");
           }
 
@@ -228,7 +212,7 @@ export function createInternalConnector(options: InternalConnectorOptions): Sche
             !isClosed(input.date) &&
             freeSlots({
               date: input.date,
-              workingHours: workingHoursSchema.parse(dentist.workingHours),
+              workingHours: parseWorkingHours(dentist.workingHours),
               booked: dentist.appointments.map(toRange),
               slotMinutes: options.slotMinutes,
               notBefore: input.date === first.date ? first.time : undefined,

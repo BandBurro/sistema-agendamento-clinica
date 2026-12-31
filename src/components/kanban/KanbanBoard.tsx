@@ -20,6 +20,8 @@ import type { AppointmentWithRelations, DentistWithUser } from "@/types";
 import type { AppointmentStatus } from "@/generated/prisma/client";
 import { STATUS_LABELS } from "@/types";
 import { AppointmentModal } from "@/components/appointments/AppointmentModal";
+import { errorMessage } from "@/lib/api-error";
+import { toast } from "sonner";
 
 const COLUMNS: AppointmentStatus[] = [
   "REQUESTED",
@@ -96,6 +98,7 @@ export function KanbanBoard({ dentists }: Props) {
       });
 
       if (!res.ok) {
+        toast.error(await errorMessage(res, "Não foi possível mudar o status."));
         // Revert on failure
         setAppointments((prev) =>
           prev.map((a) => (a.id === appt.id ? { ...a, status: appt.status } : a))
@@ -105,6 +108,7 @@ export function KanbanBoard({ dentists }: Props) {
         setAppointments((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
       }
     } catch {
+      toast.error("Erro de conexão.");
       setAppointments((prev) =>
         prev.map((a) => (a.id === appt.id ? { ...a, status: appt.status } : a))
       );

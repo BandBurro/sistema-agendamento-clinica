@@ -1,6 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { timeToDb } from "@/lib/clinic-time";
+import { dateToDb, timeToDb } from "@/lib/clinic-time";
+import {
+  assertNoClash,
+  assertValidTime,
+  BookingError,
+  lockCalendar,
+  toPlacement,
+} from "@/modules/appointments/booking";
 import { requireAuth } from "@/lib/auth-helpers";
 import { canAccessAppointment } from "@/lib/appointment-access";
 import {
@@ -82,16 +89,43 @@ export async function PATCH(
       }
     }
 
-    const updated = await prisma.appointment.update({
-      where: { id },
-      data: {
-        ...(status && { status }),
-        ...(notes !== undefined && { notes }),
-        ...(date && { date: new Date(date) }),
-        ...(startTime && { startTime: timeToDb(startTime) }),
-        ...(endTime && { endTime: timeToDb(endTime) }),
-      },
-      include: APPOINTMENT_INCLUDE,
+    const updated = await prisma.$transaction(async (tx) => {
+      await lockCalendar(tx, existing.dentistId, existing.patientId);
+      const latest = await tx.appointment.findUniqueOrThrow({ where: { id } });
+      if (latest.status !== existing.status) {
+        throw new BookingError("O agendamento acabou de ser alterado. Atualize a página.", 409);
+      }
+      const current = toPlacement(latest);
+      const place = {
+        ...current,
+        date: date || current.date,
+        start: startTime || current.start,
+        end: endTime || current.end,
+      };
+      const moved =
+        place.date !== current.date || place.start !== current.start || place.end !== current.end;
+
+      if (moved) await assertValidTime(tx, place, false);
+      // Moving, or bringing back a cancelled appointment, needs the time to be free
+      if (moved || (existing.status === "CANCELLED" && status === "REQUESTED")) {
+        await assertNoClash(tx, place);
+      } else if (existing.status === "REQUESTED" && status === "SCHEDULED") {
+        await assertNoClash(tx, place, true);
+      }
+
+      return tx.appointment.update({
+        where: { id },
+        data: {
+          ...(status && { status }),
+          ...(notes !== undefined && { notes }),
+          ...(moved && {
+            date: dateToDb(place.date),
+            startTime: timeToDb(place.start),
+            endTime: timeToDb(place.end),
+          }),
+        },
+        include: APPOINTMENT_INCLUDE,
+      });
     });
 
     // Fire-and-forget notifications
@@ -106,6 +140,9 @@ export async function PATCH(
 
     return NextResponse.json(updated);
   } catch (err) {
+    if (err instanceof BookingError) {
+      return NextResponse.json({ error: err.message }, { status: err.status });
+    }
     console.error("[appointments PATCH]", err);
     return NextResponse.json({ error: "Erro interno do servidor." }, { status: 500 });
   }

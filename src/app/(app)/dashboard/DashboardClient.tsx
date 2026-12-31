@@ -10,6 +10,8 @@ import { DashboardAnalytics } from "@/components/dashboard/DashboardAnalytics";
 import { NewAppointmentModal } from "@/components/appointments/NewAppointmentModal";
 import type { AppointmentWithRelations, DentistWithUser } from "@/types";
 import type { Role } from "@/generated/prisma/client";
+import { errorMessage } from "@/lib/api-error";
+import { toast } from "sonner";
 
 interface Stats {
   apptToday: number;
@@ -117,6 +119,7 @@ export function DashboardClient({ role, dentists, stats }: Props) {
         body: JSON.stringify({ date, startTime, endTime }),
       });
       if (!res.ok) {
+        toast.error(await errorMessage(res, "Não foi possível reagendar."));
         fetchAppointments(); // revert on failure
         return;
       }
@@ -124,6 +127,7 @@ export function DashboardClient({ role, dentists, stats }: Props) {
       setAppointments((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
       setSelected((prev) => (prev?.id === updated.id ? updated : prev));
     } catch {
+      toast.error("Erro de conexão.");
       fetchAppointments();
     }
   }

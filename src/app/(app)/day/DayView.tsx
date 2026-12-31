@@ -11,6 +11,8 @@ import type { AppointmentWithRelations, DentistWithUser } from "@/types";
 import type { AppointmentStatus, Role } from "@/generated/prisma/client";
 import { AppointmentModal } from "@/components/appointments/AppointmentModal";
 import { NewAppointmentModal } from "@/components/appointments/NewAppointmentModal";
+import { errorMessage } from "@/lib/api-error";
+import { toast } from "sonner";
 
 const CLINIC_START = 8;
 const CLINIC_END = 18;
@@ -288,12 +290,14 @@ export function DayView({ dentists, role }: Props) {
               body: JSON.stringify({ startTime: g.startHHMM, endTime: g.endHHMM }),
             });
             if (!res.ok) {
+              toast.error(await errorMessage(res, "Não foi possível reagendar."));
               fetchAppointments();
             } else {
               const updated: AppointmentWithRelations = await res.json();
               setAppointments((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
             }
           } catch {
+            toast.error("Erro de conexão.");
             fetchAppointments();
           }
         }

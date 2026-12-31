@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { timeToDb } from "@/lib/clinic-time";
+import { dateToDb, timeToDb } from "@/lib/clinic-time";
+import {
+  assertNoClash,
+  assertValidTime,
+  BookingError,
+  lockCalendar,
+} from "@/modules/appointments/booking";
 import { requireAuth } from "@/lib/auth-helpers";
 
 const APPOINTMENT_INCLUDE = {
@@ -88,21 +94,33 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const appointment = await prisma.appointment.create({
-      data: {
-        patientId,
-        dentistId,
-        date: new Date(date),
-        startTime: timeToDb(startTime),
-        endTime: timeToDb(endTime),
-        notes,
-        status: "REQUESTED",
-      },
-      include: APPOINTMENT_INCLUDE,
+    const byPatient = session!.user.role === "PATIENT";
+    const place = { patientId, dentistId, date, start: startTime, end: endTime };
+    const appointment = await prisma.$transaction(async (tx) => {
+      if (!(await lockCalendar(tx, dentistId, patientId))) {
+        throw new BookingError("Dentista ou paciente não encontrado.", 404);
+      }
+      await assertValidTime(tx, place, byPatient);
+      await assertNoClash(tx, place);
+      return tx.appointment.create({
+        data: {
+          patientId,
+          dentistId,
+          date: dateToDb(date),
+          startTime: timeToDb(startTime),
+          endTime: timeToDb(endTime),
+          notes,
+          status: "REQUESTED",
+        },
+        include: APPOINTMENT_INCLUDE,
+      });
     });
 
     return NextResponse.json(appointment, { status: 201 });
   } catch (err) {
+    if (err instanceof BookingError) {
+      return NextResponse.json({ error: err.message }, { status: err.status });
+    }
     console.error("[appointments POST]", err);
     return NextResponse.json({ error: "Erro interno do servidor." }, { status: 500 });
   }

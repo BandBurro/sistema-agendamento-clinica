@@ -6,8 +6,21 @@ import { prisma } from "@/lib/prisma";
 import { sendAppointmentConfirmation, sendStatusUpdate } from "@/services/notification";
 
 jest.mock("@/auth", () => ({ auth: jest.fn() }));
-jest.mock("@/lib/prisma", () => ({
-  prisma: { appointment: { findUnique: jest.fn(), update: jest.fn(), delete: jest.fn() } },
+jest.mock("@/lib/prisma", () => {
+  const appointment = { findUnique: jest.fn(), update: jest.fn(), delete: jest.fn() };
+  const tx = {
+    appointment: { ...appointment, findUniqueOrThrow: appointment.findUnique },
+  };
+  return {
+    prisma: { appointment, $transaction: (work: (t: typeof tx) => unknown) => work(tx) },
+  };
+});
+// Access only: bookingSafety.test.ts covers these checks
+jest.mock("@/modules/appointments/booking", () => ({
+  ...jest.requireActual("@/modules/appointments/booking"),
+  lockCalendar: jest.fn(),
+  assertValidTime: jest.fn(),
+  assertNoClash: jest.fn(),
 }));
 jest.mock("@/services/notification", () => ({
   sendAppointmentConfirmation: jest.fn().mockResolvedValue(undefined),
@@ -20,6 +33,9 @@ const db = prisma.appointment as unknown as Record<"findUnique" | "update" | "de
 const appointment = {
   id: "appt-1",
   status: "SCHEDULED",
+  date: new Date("2027-01-04T00:00:00Z"),
+  startTime: new Date("1970-01-01T09:00:00Z"),
+  endTime: new Date("1970-01-01T10:00:00Z"),
   patient: {
     id: "patient-1",
     medicalNotes: "Alergia a penicilina",
