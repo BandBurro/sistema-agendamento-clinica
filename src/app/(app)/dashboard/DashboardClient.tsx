@@ -183,11 +183,11 @@ export function DashboardClient({ role, dentists, stats }: Props) {
           {canFilter && dentists.length > 0 && (
             <div className="px-4 pb-3 md:pb-0 shrink-0">
               <select
-                value={selectedDentist}
+                aria-label="Profissional" value={selectedDentist}
                 onChange={(e) => setSelectedDentist(e.target.value)}
-                className="max-w-56 text-sm text-gray-900 border border-control rounded-md px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 hover:border-gray-600 transition-colors cursor-pointer"
+                className="w-32 text-sm text-gray-900 border border-control rounded-md px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 hover:border-gray-600 transition-colors cursor-pointer"
               >
-                <option value="">Todos os profissionais</option>
+                <option value="">Toda a equipe</option>
                 {dentists.map((d) => (
                   <option key={d.id} value={d.id}>{d.user.name} — {d.specialty}</option>
                 ))}
