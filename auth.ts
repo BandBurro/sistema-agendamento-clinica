@@ -20,6 +20,7 @@ declare module "next-auth" {
   }
   interface User {
     role: Role;
+    passwordChangedAt?: number;
   }
 }
 
@@ -39,42 +40,38 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         if (!credentials?.email || !credentials?.password) return null;
 
         // Rate-limit login attempts per email address (10 per 15 minutes)
-        const rl = checkRateLimit(
+        const rl = await checkRateLimit(
           `login:${(credentials.email as string).toLowerCase()}`,
           10,
-          15 * 60 * 1000,
+          15 * 60 * 1000
         );
         if (!rl.allowed) {
           throw new CredentialsSignin(
-            `Muitas tentativas. Tente novamente em ${rl.retryAfterSeconds}s.`,
+            `Muitas tentativas. Tente novamente em ${rl.retryAfterSeconds}s.`
           );
         }
 
         const user = await prisma.user.findUnique({
           where: { email: credentials.email as string },
+          omit: { password: false, verifyToken: false },
         });
 
         if (!user) return null;
 
-        // Account exists but email not verified yet
-        if (!user.active && !user.emailVerified) {
-          throw new EmailNotVerifiedError();
-        }
-
-        if (!user.active) return null;
-
-        const passwordMatch = await bcrypt.compare(
-          credentials.password as string,
-          user.password,
-        );
+        const passwordMatch = await bcrypt.compare(credentials.password as string, user.password);
 
         if (!passwordMatch) return null;
+
+        // Only a new account waiting for confirmation has this token
+        if (!user.active && user.verifyToken) throw new EmailNotVerifiedError();
+        if (!user.active) return null;
 
         return {
           id: user.id,
           email: user.email,
           name: user.name,
           role: user.role as Role,
+          passwordChangedAt: user.passwordChangedAt?.getTime() ?? 0,
         };
       },
     }),
@@ -84,8 +81,20 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (user) {
         token.id = user.id;
         token.role = user.role as string;
+        token.passwordChangedAt = user.passwordChangedAt ?? 0;
+        return token;
       }
-      return token;
+      // Checked on every request: deactivating someone, changing their role or
+      // resetting their password signs them out at once
+      const current = await prisma.user.findUnique({
+        where: { id: (token.id as string) ?? token.sub ?? "" },
+        select: { active: true, role: true, passwordChangedAt: true },
+      });
+      const valid =
+        current?.active &&
+        current.role === token.role &&
+        (current.passwordChangedAt?.getTime() ?? 0) === (token.passwordChangedAt ?? 0);
+      return valid ? token : null;
     },
     async session({ session, token }) {
       if (token) {

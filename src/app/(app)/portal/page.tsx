@@ -5,10 +5,11 @@ import { PatientPortalClient } from "./PatientPortalClient";
 
 export default async function PortalPage() {
   const session = await auth();
-  if (session!.user.role !== "PATIENT") redirect("/dashboard");
+  if (!session?.user) redirect("/login");
+  if (session.user.role !== "PATIENT") redirect("/dashboard");
 
   const patient = await prisma.patient.findUnique({
-    where: { userId: session!.user.id },
+    where: { userId: session.user.id },
   });
 
   if (!patient) {
@@ -20,6 +21,6 @@ export default async function PortalPage() {
   }
 
   return (
-    <PatientPortalClient patientId={patient.id} patientName={session!.user.name ?? "Paciente"} />
+    <PatientPortalClient patientId={patient.id} patientName={session.user.name ?? "Paciente"} />
   );
 }

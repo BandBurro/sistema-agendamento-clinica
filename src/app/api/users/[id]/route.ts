@@ -20,7 +20,8 @@ export async function PATCH(
       data: {
         ...(name && { name }),
         ...(role && { role }),
-        ...(active !== undefined && { active }),
+        // An admin's decision ends any pending email confirmation
+        ...(active !== undefined && { active, verifyToken: null, verifyTokenExp: null }),
       },
       select: { id: true, name: true, email: true, role: true, active: true },
     });

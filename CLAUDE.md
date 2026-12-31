@@ -42,6 +42,8 @@ Four roles: `ADMIN`, `DENTIST`, `RECEPTIONIST`, `PATIENT`. Route protection is e
 - **DENTIST** — own calendar/schedule, update appointment status
 - **PATIENT** — request appointments, view own history
 
+Sessions are checked against the database on every request (`auth.ts`): deactivating a user, changing their role or resetting their password signs them out at once. `src/lib/prisma.ts` omits password hashes and tokens from every result; a query that needs one asks with `omit: { password: false }`.
+
 ### Appointment Status Flow
 
 `REQUESTED` → `SCHEDULED` → `IN_PROGRESS` → `COMPLETED` | `CANCELLED`
@@ -101,4 +103,7 @@ NEXTAUTH_SECRET=
 NEXTAUTH_URL=
 EVOLUTION_API_URL=
 EVOLUTION_API_KEY=
+CRON_SECRET=      # reminders are refused in production without it
+SMTP_URL=         # with EMAIL_FROM; production refuses online sign-up without both
+EMAIL_FROM=
 ```

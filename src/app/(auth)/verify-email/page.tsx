@@ -122,10 +122,10 @@ function VerifyEmailContent() {
           </h1>
           <p className="text-sm text-gray-500 mb-6">{errorMsg}</p>
           <Link
-            href="/register"
+            href="/forgot-password"
             className="inline-block w-full border border-gray-200 hover:bg-gray-50 text-gray-700 text-sm font-medium py-2.5 rounded-xl transition-colors"
           >
-            Criar nova conta
+            Receber novo link
           </Link>
         </>
       )}

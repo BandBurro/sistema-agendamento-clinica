@@ -118,11 +118,18 @@ export default function LoginPage() {
                 </div>
                 {isUnverified && (
                   <p className="pl-6 text-xs text-red-500">
-                    Verifique sua caixa de entrada e clique no link que enviamos para ativar sua conta.
+                    Verifique sua caixa de entrada e clique no link que enviamos para ativar sua conta. Não chegou? Use “Esqueci minha senha” para receber outro.
                   </p>
                 )}
               </div>
             )}
+
+            <Link
+              href="/forgot-password"
+              className="block text-right text-sm text-indigo-600 hover:text-indigo-700"
+            >
+              Esqueci minha senha
+            </Link>
 
             <button
               type="submit"
