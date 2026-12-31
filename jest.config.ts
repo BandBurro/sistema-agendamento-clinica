@@ -8,6 +8,8 @@ const config: Config = {
   testEnvironment: "jsdom",
   setupFilesAfterEnv: ["<rootDir>/jest.setup.ts"],
   moduleNameMapper: {
+    // Jest runs CommonJS; Prisma ships the same files as .js
+    "^(@prisma/client/runtime/.+)\\.mjs$": "$1.js",
     "^@/(.*)$": "<rootDir>/src/$1",
   },
   collectCoverageFrom: [

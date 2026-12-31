@@ -1,0 +1,271 @@
+/** @jest-environment node */
+/**
+ * The connector and the conversation store against a real PostgreSQL. Needs
+ * TEST_DATABASE_URL, a disposable database with the migrations applied.
+ */
+const url = process.env.TEST_DATABASE_URL;
+
+import { randomUUID } from "node:crypto";
+import { createInternalConnector } from "@/connectors/internal";
+import { prisma } from "@/lib/prisma";
+import { processConversation, receiveMessage } from "@/modules/assistant";
+import type { CallModel } from "@/modules/assistant/llm";
+
+const NOW = new Date("2027-01-04T10:00:00Z"); // Monday 07:00 in São Paulo
+const MONDAY = "2027-01-04";
+const HOURS = [{ day: "MONDAY", start: "08:00", end: "12:00" }];
+
+const connector = (options = {}) =>
+  createInternalConnector({
+    clinicName: "Clínica",
+    slotMinutes: 60,
+    booking: "confirmed",
+    minNoticeMinutes: 60,
+    maxUpcoming: 3,
+    now: () => NOW,
+    ...options,
+  });
+
+const newPhone = () => `55119${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
+
+const user = (role: "PATIENT" | "DENTIST", name: string) => ({
+  email: `${randomUUID()}@test.local`,
+  name,
+  password: "x",
+  role,
+});
+
+async function newPatient(phone = newPhone(), name = "Ana Souza") {
+  const patient = await prisma.patient.create({
+    data: {
+      phone,
+      dateOfBirth: new Date("1990-01-01"),
+      user: { create: user("PATIENT", name) },
+    },
+  });
+  return patient.id;
+}
+
+async function newDentist(workingHours: object = HOURS) {
+  const dentist = await prisma.dentist.create({
+    data: {
+      specialty: "Clínica Geral",
+      workingHours,
+      user: { create: user("DENTIST", "Dr. Silva") },
+    },
+  });
+  return dentist.id;
+}
+
+const booking = (patientId: string, professionalId: string, extra = {}) => ({
+  patientId,
+  professionalId,
+  date: MONDAY,
+  start: "09:00",
+  end: "10:00",
+  idempotencyKey: randomUUID(),
+  ...extra,
+});
+
+(url ? describe : describe.skip)("with a database", () => {
+  afterAll(() => prisma.$disconnect());
+
+  describe("internal connector", () => {
+    it("finds a patient however the phone was typed", async () => {
+      const phone = newPhone();
+      const masked = `(${phone.slice(2, 4)}) ${phone.slice(4, 9)}-${phone.slice(9)}`;
+      const id = await newPatient(masked);
+      const withoutNinth = `+55${phone.slice(2, 4)}${phone.slice(5)}`;
+      expect(await connector().findPatientsByPhone({ phone: `+${phone}` })).toEqual([
+        { id, name: "Ana Souza" },
+      ]);
+      // Without the ninth digit only a subscriber starting 6-9 is a mobile
+      if (/[6-9]/.test(phone[5])) {
+        expect(await connector().findPatientsByPhone({ phone: withoutNinth })).toHaveLength(1);
+      }
+    });
+
+    it("books a free slot, which then stops being offered", async () => {
+      const [patient, dentist] = [await newPatient(), await newDentist()];
+      const search = { professionalId: dentist, from: MONDAY, to: MONDAY };
+      const starts = async () => (await connector().findSlots(search)).map((s) => s.start);
+      expect(await starts()).toEqual(["08:00", "09:00", "10:00", "11:00"]);
+
+      const booked = await connector().book(booking(patient, dentist));
+      expect(booked).toMatchObject({ status: "confirmed", date: MONDAY, start: "09:00" });
+      expect(await starts()).toEqual(["08:00", "10:00", "11:00"]);
+      expect(await connector().listAppointments({ patientId: patient })).toHaveLength(1);
+    });
+
+    it("lets only one of several simultaneous bookings win", async () => {
+      const dentist = await newDentist();
+      const patients = await Promise.all([1, 2, 3, 4, 5].map(() => newPatient()));
+      const results = await Promise.allSettled(
+        patients.map((p) => connector().book(booking(p, dentist)))
+      );
+      expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+      for (const r of results) {
+        if (r.status === "rejected") expect(r.reason).toMatchObject({ code: "CONFLICT" });
+      }
+      expect(await prisma.appointment.count({ where: { dentistId: dentist } })).toBe(1);
+    });
+
+    it("returns the same appointment when a booking is retried", async () => {
+      const input = booking(await newPatient(), await newDentist());
+      const [a, b] = await Promise.all([connector().book(input), connector().book(input)]);
+      expect(a.id).toBe(b.id);
+    });
+
+    it.each([
+      ["outside working hours", { start: "13:00", end: "14:00" }],
+      ["off the slot grid", { start: "09:30", end: "10:30" }],
+      ["on a day off", { date: "2027-01-05" }],
+      ["in the past", { date: "2026-12-28" }],
+    ])("refuses a booking %s", async (_, extra) => {
+      const input = booking(await newPatient(), await newDentist(), extra);
+      await expect(connector().book(input)).rejects.toMatchObject({ code: "CONFLICT" });
+    });
+
+    it("refuses two appointments at once, and more than the limit, for one patient", async () => {
+      const patient = await newPatient();
+      const [first, second] = [await newDentist(), await newDentist()];
+      await connector().book(booking(patient, first));
+      await expect(connector().book(booking(patient, second))).rejects.toMatchObject({
+        code: "INVALID",
+      });
+      const later = booking(patient, second, { start: "10:00", end: "11:00" });
+      await expect(connector({ maxUpcoming: 1 }).book(later)).rejects.toMatchObject({
+        code: "FORBIDDEN",
+      });
+    });
+
+    it("does not count appointments made by staff towards the limit", async () => {
+      const [patient, dentist] = [await newPatient(), await newDentist()];
+      const { id } = await connector().book(booking(patient, dentist));
+      await prisma.appointment.update({ where: { id }, data: { idempotencyKey: null } });
+      const next = booking(patient, dentist, { start: "10:00", end: "11:00" });
+      await expect(connector({ maxUpcoming: 1 }).book(next)).resolves.toBeTruthy();
+    });
+
+    it("neither offers nor books a closed day", async () => {
+      const closed = connector({ closedDates: [MONDAY] });
+      const [patient, dentist] = [await newPatient(), await newDentist()];
+      const search = { professionalId: dentist, from: MONDAY, to: MONDAY };
+      expect(await closed.findSlots(search)).toEqual([]);
+      await expect(closed.book(booking(patient, dentist))).rejects.toMatchObject({
+        code: "CONFLICT",
+      });
+    });
+
+    it("creates a request when the clinic approves bookings itself", async () => {
+      const input = booking(await newPatient(), await newDentist());
+      expect((await connector({ booking: "pending" }).book(input)).status).toBe("pending");
+    });
+
+    it("ignores a dentist whose working hours are malformed", async () => {
+      const dentist = await newDentist([{ day: "MONDAY", start: "8h", end: null }]);
+      const search = { professionalId: dentist, from: MONDAY, to: MONDAY };
+      expect(await connector().findSlots(search)).toEqual([]);
+    });
+  });
+
+  describe("conversations", () => {
+    const say =
+      (text: string): CallModel =>
+      async () => ({ text, toolCalls: [], complete: true });
+
+    async function receive(phone: string, text: string | null, id: string = randomUUID()) {
+      return receiveMessage({ providerMessageId: id, phone, text });
+    }
+    const deps = (
+      callModel: CallModel,
+      send = jest.fn(async (_to: string, _text: string): Promise<string | null> => randomUUID())
+    ) => ({
+      port: connector(),
+      callModel: jest.fn(callModel),
+      send,
+      staffPhone: "5511000000000",
+    });
+
+    it("answers a repeated webhook delivery once", async () => {
+      const phone = newPhone();
+      const id = randomUUID();
+      const conversation = await receive(phone, "Oi", id);
+      expect(await receive(phone, "Oi", id)).toBeNull();
+      const d = deps(say("Olá!"));
+      await processConversation(conversation!, d);
+      await processConversation(conversation!, d);
+      expect(d.send.mock.calls).toEqual([[phone, "Olá!"]]);
+    });
+
+    it("answers messages sent together with one reply, even with several workers", async () => {
+      const phone = newPhone();
+      const conversation = (await receive(phone, "Oi"))!;
+      await receive(phone, "quero marcar");
+      const d = deps(say("Claro!"));
+      await Promise.all([1, 2, 3].map(() => processConversation(conversation, d)));
+      expect(d.send).toHaveBeenCalledTimes(1);
+      expect(d.callModel).toHaveBeenCalledTimes(1);
+    });
+
+    it("answers a message that arrives while it is thinking", async () => {
+      const phone = newPhone();
+      const conversation = (await receive(phone, "Oi"))!;
+      let first = true;
+      const d = deps(async () => {
+        if (first) {
+          first = false;
+          await receive(phone, "tem amanhã?");
+          await processConversation(conversation, d); // turned away by the lock
+        }
+        return { text: "ok", toolCalls: [], complete: true };
+      });
+      await processConversation(conversation, d);
+      expect(d.send).toHaveBeenCalledTimes(2);
+    });
+
+    it("hands over after a failure, alerts the staff, and then stays silent", async () => {
+      const error = jest.spyOn(console, "error").mockImplementation(() => {});
+      const phone = newPhone();
+      const conversation = (await receive(phone, "Oi"))!;
+      const d = deps(async () => {
+        throw new Error("down");
+      });
+      await processConversation(conversation, d);
+      expect(d.send.mock.calls.map(([to]) => to)).toEqual([d.staffPhone, phone]);
+
+      await receive(phone, "alô?");
+      await processConversation(conversation, d);
+      expect(d.send).toHaveBeenCalledTimes(2);
+      error.mockRestore();
+    });
+
+    it("obeys PARAR until VOLTAR", async () => {
+      const phone = newPhone();
+      const conversation = (await receive(phone, "PARAR"))!;
+      const d = deps(say("Olá!"));
+      await processConversation(conversation, d);
+      await receive(phone, "Oi");
+      await processConversation(conversation, d);
+      expect(d.callModel).not.toHaveBeenCalled();
+      await receive(phone, "voltar");
+      await processConversation(conversation, d);
+      expect(d.send).toHaveBeenCalledTimes(2);
+      expect(d.callModel).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps an unsent reply and sends it next time without asking the model again", async () => {
+      const phone = newPhone();
+      const conversation = (await receive(phone, "Oi"))!;
+      const send = jest.fn(async (_to: string, _text: string): Promise<string | null> => {
+        throw new Error("Evolution is down");
+      });
+      const d = deps(say("Olá!"), send);
+      await expect(processConversation(conversation, d)).rejects.toThrow("Evolution is down");
+      send.mockImplementation(async () => "sent-id" + randomUUID());
+      await processConversation(conversation, d);
+      expect(send).toHaveBeenLastCalledWith(phone, "Olá!");
+      expect(d.callModel).toHaveBeenCalledTimes(1);
+    });
+  });
+});

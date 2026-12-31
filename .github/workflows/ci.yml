@@ -11,6 +11,18 @@ jobs:
     name: Lint → Test → Build
     runs-on: ubuntu-latest
 
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: clinica_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s
+          --health-timeout 5s --health-retries 10
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -32,9 +44,15 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Apply migrations to the test database
+        run: npx prisma migrate deploy
+        env:
+          DATABASE_URL: "postgresql://postgres:password@localhost:5432/clinica_db"
+
       - name: Test
         run: npm test -- --ci --passWithNoTests
         env:
+          TEST_DATABASE_URL: "postgresql://postgres:password@localhost:5432/clinica_db"
           DATABASE_URL: "postgresql://postgres:password@localhost:5432/clinica_db"
           NEXTAUTH_SECRET: "ci-test-secret"
           NEXTAUTH_URL: "http://localhost:3000"

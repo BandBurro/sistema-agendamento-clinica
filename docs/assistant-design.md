@@ -7,6 +7,27 @@ into the app, and no database table has been added.
 This document extends the architecture kickoff. Where the two disagree, the section
 "Changes to the kickoff rules" says which one wins.
 
+
+## Status: first version built
+
+The assistant for package A runs end to end: WhatsApp webhook, conversation, slot
+search, booking, reply. Where the code differs from the design below, the code wins:
+
+- **Bookings are confirmed directly** (`ASSISTANT_BOOKING=confirmed`). Set it to
+  `pending` to have staff approve each one.
+- **No AI provider is fixed.** `llm.ts` defines a neutral interface and calls any API
+  in the "chat completions" format, set by `ASSISTANT_LLM_URL`, `ASSISTANT_LLM_MODEL`
+  and `ASSISTANT_LLM_KEY`. Mentions of Claude below are the original proposal.
+- **One clinic, one WhatsApp number.** The route is `/api/webhooks/whatsapp`, settings
+  are environment variables (see `.env.example`), and the only new tables are
+  `AssistantConversation` and `AssistantMessage`.
+- **Cancelling, rescheduling and new patients go to staff**, who are alerted on
+  `ASSISTANT_STAFF_PHONE`. The assistant then stays silent there for 12 hours.
+- **National holidays are closed.** Add others in `ASSISTANT_CLOSED_DATES`.
+- **Not built:** appointment events and reminders, attendance confirmation, a staff
+  inbox, a job that retries a turn cut off mid-way (it resumes on the patient's next
+  message), and package B's connector.
+
 ## What is being built
 
 One assistant that talks to patients over WhatsApp: it answers, books, reschedules, cancels, and

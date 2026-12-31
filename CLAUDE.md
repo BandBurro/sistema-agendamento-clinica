@@ -57,6 +57,14 @@ Status changes trigger WhatsApp notifications via the notification service. The 
 
 If the Evolution API is unreachable, log the error and continue — never break the appointment flow.
 
+### WhatsApp Assistant
+
+`src/modules/assistant/` books appointments over WhatsApp with an AI model. The model provider is not fixed: `llm.ts` is the only file that calls it, configured by `ASSISTANT_LLM_*`. It reaches scheduling only through `SchedulingPort` (`contract.ts`), implemented in `src/connectors/internal.ts`. Entry point: `POST /api/webhooks/whatsapp`. Design and current status: `docs/assistant-design.md`.
+
+Appointment dates and times are stored as the clinic's wall clock in UTC fields. Write them with `src/lib/clinic-time.ts` and display them with `src/lib/time.ts`; never use `new Date(startTime).getHours()` directly.
+
+Database tests need `TEST_DATABASE_URL` (a disposable database with migrations applied) and are skipped without it.
+
 ### External Services
 
 `src/services/viacep.ts` — public ViaCEP API wrapper used during patient registration to auto-fill address fields from a Brazilian CEP. Public API, no secret required. Returns `null` on any failure (malformed CEP, not-found `{ erro: true }`, non-200 status, or network error) so the form falls back to manual entry.

@@ -4,15 +4,16 @@ import type { AppointmentStatus } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { utcDateToLocal } from "@/lib/time";
+import { utcDateToLocal, utcTimeToLocal } from "@/lib/time";
 
 const EVOLUTION_API_URL = process.env.EVOLUTION_API_URL;
 const EVOLUTION_API_KEY = process.env.EVOLUTION_API_KEY;
 
-async function sendWhatsApp(phone: string, message: string): Promise<void> {
+/** Sends a text and returns WhatsApp's message id, or null when not configured. */
+export async function sendWhatsApp(phone: string, message: string): Promise<string | null> {
   if (!EVOLUTION_API_URL || !EVOLUTION_API_KEY) {
     console.warn("[Notification] Evolution API not configured, skipping WhatsApp message.");
-    return;
+    return null;
   }
 
   const response = await fetch(`${EVOLUTION_API_URL}/message/sendText/clinica`, {
@@ -30,6 +31,8 @@ async function sendWhatsApp(phone: string, message: string): Promise<void> {
   if (!response.ok) {
     throw new Error(`Evolution API error: ${response.status} ${await response.text()}`);
   }
+  const sent = await response.json().catch(() => null);
+  return sent?.key?.id ?? null;
 }
 
 async function logNotification(
@@ -51,7 +54,7 @@ function formatAppointmentDate(appointment: AppointmentWithRelations): string {
 }
 
 function formatTime(time: Date): string {
-  return format(new Date(time), "HH:mm");
+  return format(utcTimeToLocal(time), "HH:mm");
 }
 
 export async function sendAppointmentConfirmation(
