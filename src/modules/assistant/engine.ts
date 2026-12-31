@@ -3,6 +3,7 @@
  * database and no WhatsApp here; the caller loads and saves the state.
  */
 import { randomUUID } from "node:crypto";
+import { addDays, clinicNow } from "@/lib/clinic-time";
 import { toE164 } from "@/lib/phone";
 import type { Appointment, Patient, Professional, SchedulingPort, Slot } from "./contract";
 import type { CallModel, ModelMessage, ModelResponse } from "./llm";
@@ -10,8 +11,9 @@ import { FAILURE_REPLY, HANDOFF_REPLY, systemPrompt, turnContext } from "./promp
 import {
   describeSlot,
   runTool,
-  TOOL_DEFINITIONS,
-  type PendingBooking,
+  issueAppointment,
+  toolsFor,
+  type Proposal,
   type ToolContext,
 } from "./tools";
 
@@ -25,7 +27,8 @@ export interface ConversationState {
   professionals: Record<string, Professional>;
   slots: Record<string, Slot>;
   slotCount: number;
-  pending: PendingBooking | null;
+  appointments: Record<string, Appointment>;
+  pending: Proposal | null;
 }
 
 export const newConversation = (): ConversationState => ({
@@ -36,6 +39,7 @@ export const newConversation = (): ConversationState => ({
   professionals: {},
   slots: {},
   slotCount: 0,
+  appointments: {},
   pending: null,
 });
 
@@ -55,6 +59,8 @@ export interface TurnResult {
   booked: Appointment | null;
   /** Set when a person must take over, with the reason for the staff. */
   handoff: string | null;
+  /** A change the patient made alone, for the staff to know. */
+  notice: string | null;
 }
 
 const MAX_MODEL_CALLS = 10;
@@ -66,35 +72,55 @@ function mentionsTime(text: string, time: string): boolean {
   return new RegExp(`(?<!\\d)0?${Number(hour)}${minutes}`, "i").test(text);
 }
 
+const ANNOUNCE: Partial<Record<Appointment["status"], string>> = {
+  confirmed: "Consulta confirmada",
+  cancelled: "Consulta cancelada",
+};
 const announce = (a: Appointment) =>
-  `${a.status === "confirmed" ? "Consulta confirmada" : "Solicitação enviada, aguardando aprovação da clínica"}: ${describeSlot(a, a.professional.name)}.`;
+  `${ANNOUNCE[a.status] ?? "Solicitação enviada, aguardando aprovação da clínica"}: ${describeSlot(a, a.professional.name)}.`;
+
+/** Today's and tomorrow's appointments the patient was reminded of and has not answered. */
+async function awaitingAttendance(ctx: ToolContext) {
+  if (!ctx.patient || !ctx.info.capabilities.confirmAttendance) return [];
+  const appointments = await ctx.port.listAppointments({
+    patientId: ctx.patient.id,
+    statuses: ["confirmed"],
+  });
+  return appointments
+    .filter((a) => !a.attendanceConfirmed && a.date <= addDays(ctx.today, 1))
+    .map((a) => issueAppointment(ctx, a));
+}
 
 export async function runTurn(input: TurnInput): Promise<TurnResult> {
   const { port, callModel, now, deadline } = input;
   // Work on a copy: a turn that fails halfway leaves the stored state alone
-  const state = structuredClone(input.state);
+  const state = { ...newConversation(), ...structuredClone(input.state) };
   state.turn += 1;
 
   const ctx: ToolContext = {
     ...state,
     port,
     info: await port.describe(),
+    phone: toE164(input.phone),
+    today: clinicNow(now).date,
     newId: randomUUID,
     booked: null,
+    notice: null,
     handoff: null,
   };
 
   if (!ctx.patient) {
-    const matches = await port.findPatientsByPhone({ phone: toE164(input.phone) });
+    const matches = await port.findPatientsByPhone({ phone: ctx.phone });
     ctx.patient = matches.length === 1 ? matches[0] : null;
     ctx.candidates =
       matches.length > 1 ? Object.fromEntries(matches.map((p, i) => [`C${i + 1}`, p])) : {};
   }
 
+  const unanswered = await awaitingAttendance(ctx);
   const transcript = state.transcript;
   transcript.push(
     { role: "user", text: input.messages.join("\n") },
-    { role: "context", text: turnContext(ctx, now) }
+    { role: "context", text: turnContext(ctx, now, unanswered) }
   );
 
   let reply = "";
@@ -103,8 +129,8 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
     let response: ModelResponse;
     try {
       response = await callModel({
-        system: systemPrompt(ctx.info.clinic.name),
-        tools: TOOL_DEFINITIONS,
+        system: systemPrompt(ctx.info),
+        tools: toolsFor(ctx.info),
         messages: transcript,
         deadline,
       });
@@ -134,7 +160,10 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
 
   // The patient must see exactly what they are about to confirm
   if (ctx.pending?.turn === ctx.turn && !mentionsTime(reply, ctx.pending.slot.start)) {
-    const summary = describeSlot(ctx.pending.slot, ctx.pending.professionalName);
+    const action = { book: "", reschedule: "Remarcar para ", cancel: "Cancelar " }[
+      ctx.pending.kind ?? "book"
+    ];
+    const summary = action + describeSlot(ctx.pending.slot, ctx.pending.professionalName);
     reply = `${reply}\n\n*${summary}*\nPosso confirmar?`.trim();
   }
   // Never leave a booking unannounced
@@ -146,6 +175,7 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
     reply,
     booked: ctx.booked,
     handoff: ctx.handoff,
+    notice: ctx.notice,
     state: {
       turn: ctx.turn,
       transcript,
@@ -154,6 +184,7 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
       professionals: ctx.professionals,
       slots: ctx.slots,
       slotCount: ctx.slotCount,
+      appointments: ctx.appointments,
       pending: ctx.pending,
     },
   };
@@ -164,5 +195,6 @@ export const failedTurn = (): TurnResult => ({
   reply: FAILURE_REPLY,
   state: newConversation(),
   booked: null,
+  notice: null,
   handoff: "Falha técnica da assistente. Verifique a conversa e a agenda do paciente.",
 });

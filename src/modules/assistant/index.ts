@@ -204,6 +204,7 @@ async function answer(conversationId: string, deps: AssistantDeps, now: () => Da
     result.reply
   );
   if (result.handoff) await alertStaff(deps, conversation.phone, result.handoff);
+  if (result.notice) await tellStaff(deps, `ℹ️ ${result.notice}`);
 }
 
 /** Sends queued replies in order. One that fails stays queued for the next run. */
@@ -233,9 +234,12 @@ async function withRetry<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
-async function alertStaff(deps: AssistantDeps, phone: string, reason: string) {
+const alertStaff = (deps: AssistantDeps, phone: string, reason: string) =>
+  tellStaff(deps, `🔔 Atendimento precisa da equipe: +${phone}\n${reason}`);
+
+async function tellStaff(deps: AssistantDeps, text: string) {
   try {
-    await deps.send(deps.staffPhone, `🔔 Atendimento precisa da equipe: +${phone}\n${reason}`);
+    await deps.send(deps.staffPhone, text);
   } catch (err) {
     console.error("[assistant] staff alert failed", err);
   }

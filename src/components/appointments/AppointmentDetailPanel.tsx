@@ -151,6 +151,9 @@ export function AppointmentDetailPanel({
           <div>
             <p className="text-xs text-gray-400 uppercase tracking-wide mb-1">Status</p>
             <StatusBadge status={appointment.status} />
+            {appointment.attendanceConfirmedAt && (
+              <p className="text-xs text-green-700 mt-1">Presença confirmada pelo paciente</p>
+            )}
           </div>
         </div>
 

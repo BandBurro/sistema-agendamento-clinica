@@ -7,12 +7,17 @@ export function schedulingPort(): SchedulingPort {
   if (!Number.isInteger(slotMinutes) || slotMinutes < 5 || slotMinutes > 480) {
     throw new Error("ASSISTANT_SLOT_MINUTES must be a whole number from 5 to 480");
   }
+  const noticeHours = Number(process.env.ASSISTANT_CHANGE_NOTICE_HOURS || 0);
+  if (!Number.isFinite(noticeHours) || noticeHours < 0) {
+    throw new Error("ASSISTANT_CHANGE_NOTICE_HOURS must be 0 or more");
+  }
   return createInternalConnector({
     clinicName: process.env.ASSISTANT_CLINIC_NAME || "Clínica Dental",
     slotMinutes,
     booking: process.env.ASSISTANT_BOOKING === "pending" ? "pending" : "confirmed",
     minNoticeMinutes: 60,
     maxUpcoming: 3,
+    changeNoticeMinutes: noticeHours * 60,
     closedDates: (process.env.ASSISTANT_CLOSED_DATES ?? "").split(",").map((d) => d.trim()),
   });
 }

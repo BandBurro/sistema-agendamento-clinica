@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { resumeConversations } from "@/connectors/assistant";
+import { assistantDeps, resumeConversations } from "@/connectors/assistant";
 import { refuseCron } from "@/lib/cron-auth";
 import { deliverNotifications, queueReminders } from "@/services/notification";
 
@@ -15,7 +15,9 @@ export async function GET(req: NextRequest) {
   const refused = refuseCron(req);
   if (refused) return refused;
 
-  const reminders = await queueReminders();
+  const reminders = await queueReminders(new Date(), {
+    askAttendance: assistantDeps() !== null,
+  });
   const report = await deliverNotifications();
   await resumeConversations();
   console.log("[cron/reminders]", reminders, report);

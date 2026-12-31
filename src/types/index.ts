@@ -17,6 +17,7 @@ export interface AppointmentWithRelations {
   endTime: Date;
   status: AppointmentStatus;
   notes: string | null;
+  attendanceConfirmedAt?: Date | string | null;
   createdAt: Date;
   updatedAt: Date;
   patient: {

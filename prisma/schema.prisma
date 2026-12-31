@@ -96,19 +96,21 @@ model Patient {
 }
 
 model Appointment {
-  id             String            @id @default(cuid())
-  patientId      String
-  dentistId      String
-  date           DateTime          @db.Date
-  startTime      DateTime          @db.Time
-  endTime        DateTime          @db.Time
-  status         AppointmentStatus @default(REQUESTED)
-  notes          String?
+  id                    String            @id @default(cuid())
+  patientId             String
+  dentistId             String
+  date                  DateTime          @db.Date
+  startTime             DateTime          @db.Time
+  endTime               DateTime          @db.Time
+  status                AppointmentStatus @default(REQUESTED)
+  notes                 String?
   /// Set by callers that may retry, so a retry cannot book twice
-  idempotencyKey String?           @unique
-  serviceId      String?
-  createdAt      DateTime          @default(now())
-  updatedAt      DateTime          @updatedAt
+  idempotencyKey        String?           @unique
+  serviceId             String?
+  /// When the patient said they will attend. Cleared when the time changes
+  attendanceConfirmedAt DateTime?
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
 
   patient       Patient        @relation(fields: [patientId], references: [id], onDelete: Restrict)
   dentist       Dentist        @relation(fields: [dentistId], references: [id], onDelete: Restrict)

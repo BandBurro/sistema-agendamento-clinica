@@ -17,7 +17,9 @@ import {
   isNationalHoliday,
   timeFromDb,
   timeToDb,
+  toMinutes,
 } from "@/lib/clinic-time";
+import { dropWaitingNews } from "@/services/notification";
 import { phoneVariants } from "@/lib/phone";
 import { audit } from "@/lib/audit";
 import { lockCalendar, toRange } from "@/modules/appointments/booking";
@@ -25,10 +27,14 @@ import { loadTimeOff } from "@/modules/appointments/time-off";
 import { freeSlots, overlaps, parseWorkingHours } from "@/modules/appointments/rules";
 import {
   bookInputSchema,
+  cancelInputSchema,
+  confirmAttendanceInputSchema,
   CONTRACT_VERSION,
   findPatientsByPhoneInputSchema,
   findSlotsInputSchema,
   listAppointmentsInputSchema,
+  registerPatientInputSchema,
+  rescheduleInputSchema,
   SchedulingError,
   type Appointment,
   type AppointmentStatus,
@@ -47,6 +53,8 @@ export interface InternalConnectorOptions {
   closedDates?: string[];
   /** Upcoming appointments a patient may book through the assistant. Ones made by staff don't count. */
   maxUpcoming: number;
+  /** Shortest time before an appointment that the patient may still change it. */
+  changeNoticeMinutes?: number;
   now?: () => Date;
 }
 
@@ -71,8 +79,24 @@ const toAppointment = (a: DbAppointment): Appointment => ({
   start: timeFromDb(a.startTime),
   end: timeFromDb(a.endTime),
   status: STATUS_FROM_DB[a.status],
-  attendanceConfirmed: false,
+  attendanceConfirmed: a.attendanceConfirmedAt !== null,
 });
+
+type Tx = Prisma.TransactionClient;
+interface Place {
+  professionalId: string;
+  date: string;
+  start: string;
+  end: string;
+}
+
+/** Stored numbers may be masked, so compare digits only. */
+const findByPhone = (tx: Pick<Tx, "$queryRaw">, phone: string) =>
+  tx.$queryRaw<{ id: string; name: string }[]>`
+    SELECT p."id", u."name"
+    FROM "Patient" p JOIN "User" u ON u."id" = p."userId"
+    WHERE regexp_replace(p."phone", '\\D', '', 'g') IN (${Prisma.join(phoneVariants(phone))})
+    ORDER BY u."name"`;
 
 function parse<T extends z.ZodType>(schema: T, input: unknown): z.output<T> {
   const result = schema.safeParse(input);
@@ -102,9 +126,87 @@ export function createInternalConnector(options: InternalConnectorOptions): Sche
   const isClosed = (date: string) =>
     isNationalHoliday(date) || Boolean(options.closedDates?.includes(date));
 
-  const unsupported = async () => {
-    throw new SchedulingError("UNSUPPORTED", "Not available for this clinic");
-  };
+  /** Refuses a time that findSlots would not offer. The calendar must be locked. */
+  async function assertFree(tx: Tx, place: Place, movingId?: string) {
+    const first = earliest();
+    const dentist = await tx.dentist.findUniqueOrThrow({
+      where: { id: place.professionalId },
+      include: {
+        user: { select: { active: true } },
+        appointments: {
+          where: {
+            id: { not: movingId },
+            date: dateToDb(place.date),
+            status: { not: "CANCELLED" },
+          },
+          select: { startTime: true, endTime: true },
+        },
+      },
+    });
+    const timeOff = await loadTimeOff(tx, place.date, place.date);
+    const isFree =
+      dentist.user.active &&
+      place.date >= first.date &&
+      !isClosed(place.date) &&
+      freeSlots({
+        date: place.date,
+        workingHours: parseWorkingHours(dentist.workingHours),
+        booked: [
+          ...dentist.appointments.map(toRange),
+          ...timeOff(place.professionalId, place.date),
+        ],
+        slotMinutes: options.slotMinutes,
+        notBefore: place.date === first.date ? first.time : undefined,
+      }).some((s) => s.start === place.start && s.end === place.end);
+    if (!isFree) throw new SchedulingError("CONFLICT", "This slot is no longer free");
+  }
+
+  /** The patient's own upcoming appointments, for clash and limit checks. */
+  const upcomingOf = (tx: Tx, patientId: string) =>
+    tx.appointment.findMany({
+      where: {
+        patientId,
+        date: { gte: dateToDb(clinicNow(now()).date) },
+        status: { in: ["REQUESTED", "SCHEDULED"] },
+      },
+    });
+
+  function assertPatientFree(
+    upcoming: { date: Date; startTime: Date; endTime: Date }[],
+    place: Place
+  ) {
+    if (upcoming.some((a) => dateFromDb(a.date) === place.date && overlaps(toRange(a), place))) {
+      throw new SchedulingError("INVALID", "The patient already has an appointment then");
+    }
+  }
+
+  /** The patient's own appointment, locked against other changes. */
+  async function loadOwn(tx: Tx, appointmentId: string, patientId: string) {
+    await tx.$queryRaw`SELECT "id" FROM "Patient" WHERE "id" = ${patientId} FOR UPDATE`;
+    const appointment = await tx.appointment.findUnique({
+      where: { id: appointmentId },
+      include: APPOINTMENT_INCLUDE,
+    });
+    if (!appointment) throw new SchedulingError("NOT_FOUND", "Unknown appointment");
+    if (appointment.patientId !== patientId) {
+      throw new SchedulingError("FORBIDDEN", "Not this patient's appointment");
+    }
+    return appointment;
+  }
+
+  /** Only appointments still ahead, and not too close, can be changed by the patient. */
+  function assertChangeable(appointment: DbAppointment) {
+    const limit = clinicNow(
+      new Date(now().getTime() + (options.changeNoticeMinutes ?? 0) * 60_000)
+    );
+    const starts = `${dateFromDb(appointment.date)} ${timeFromDb(appointment.startTime)}`;
+    if (
+      !["REQUESTED", "SCHEDULED"].includes(appointment.status) ||
+      starts <= `${limit.date} ${limit.time}`
+    ) {
+      throw new SchedulingError("FORBIDDEN", "Too late to change this appointment");
+    }
+  }
 
   return {
     describe: async () => ({
@@ -112,22 +214,45 @@ export function createInternalConnector(options: InternalConnectorOptions): Sche
       clinic: { name: options.clinicName, timezone: CLINIC_TIMEZONE },
       capabilities: {
         booking: options.booking,
-        reschedule: false,
-        cancel: false,
-        confirmAttendance: false,
-        registerPatient: false,
+        reschedule: true,
+        cancel: true,
+        confirmAttendance: true,
+        registerPatient: true,
       },
     }),
 
     findPatientsByPhone: (raw) =>
+      guarded(async () => findByPhone(prisma, parse(findPatientsByPhoneInputSchema, raw).phone)),
+
+    registerPatient: (raw) =>
       guarded(async () => {
-        const { phone } = parse(findPatientsByPhoneInputSchema, raw);
-        // Stored numbers may be masked, so compare digits only
-        return prisma.$queryRaw<{ id: string; name: string }[]>`
-          SELECT p."id", u."name"
-          FROM "Patient" p JOIN "User" u ON u."id" = p."userId"
-          WHERE regexp_replace(p."phone", '\\D', '', 'g') IN (${Prisma.join(phoneVariants(phone))})
-          ORDER BY u."name"`;
+        const { name, phone, dateOfBirth } = parse(registerPatientInputSchema, raw);
+        if (!dateOfBirth || dateOfBirth > clinicNow(now()).date || dateOfBirth < "1900-01-01") {
+          throw new SchedulingError("INVALID", "A valid date of birth is required");
+        }
+        return prisma.$transaction(async (tx) => {
+          // One registration per number at a time, so a retry finds the first
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${phone}))`;
+          const known = await findByPhone(tx, phone);
+          if (known.length) {
+            const same = known.find((p) => p.name.toLowerCase() === name.trim().toLowerCase());
+            if (same) return same;
+            throw new SchedulingError("CONFLICT", "This number is already registered");
+          }
+          const user = await tx.user.create({
+            data: {
+              name: name.trim(),
+              role: "PATIENT",
+              patient: {
+                create: { phone: phone.replace(/\D/g, ""), dateOfBirth: dateToDb(dateOfBirth) },
+              },
+            },
+            select: { name: true, patient: { select: { id: true } } },
+          });
+          const id = user.patient!.id;
+          await audit(tx, null, "create", "patient", id, { via: "whatsapp" });
+          return { id, name: user.name };
+        });
       }),
 
     listProfessionals: () =>
@@ -201,46 +326,9 @@ export function createInternalConnector(options: InternalConnectorOptions): Sche
           });
           if (repeat) return toAppointment(repeat);
 
-          const first = earliest();
-          const dentist = await tx.dentist.findUniqueOrThrow({
-            where: { id: input.professionalId },
-            include: {
-              user: { select: { active: true } },
-              appointments: {
-                where: { date: dateToDb(input.date), status: { not: "CANCELLED" } },
-                select: { startTime: true, endTime: true },
-              },
-            },
-          });
-          const timeOff = await loadTimeOff(tx, input.date, input.date);
-          const isFree =
-            dentist.user.active &&
-            input.date >= first.date &&
-            !isClosed(input.date) &&
-            freeSlots({
-              date: input.date,
-              workingHours: parseWorkingHours(dentist.workingHours),
-              booked: [
-                ...dentist.appointments.map(toRange),
-                ...timeOff(input.professionalId, input.date),
-              ],
-              slotMinutes: options.slotMinutes,
-              notBefore: input.date === first.date ? first.time : undefined,
-            }).some((s) => s.start === input.start && s.end === input.end);
-          if (!isFree) throw new SchedulingError("CONFLICT", "This slot is no longer free");
-
-          const upcoming = await tx.appointment.findMany({
-            where: {
-              patientId: input.patientId,
-              date: { gte: dateToDb(clinicNow(now()).date) },
-              status: { in: ["REQUESTED", "SCHEDULED"] },
-            },
-          });
-          if (
-            upcoming.some((a) => dateFromDb(a.date) === input.date && overlaps(toRange(a), input))
-          ) {
-            throw new SchedulingError("INVALID", "The patient already has an appointment then");
-          }
+          await assertFree(tx, input);
+          const upcoming = await upcomingOf(tx, input.patientId);
+          assertPatientFree(upcoming, input);
           if (upcoming.filter((a) => a.idempotencyKey).length >= options.maxUpcoming) {
             throw new SchedulingError(
               "FORBIDDEN",
@@ -285,9 +373,109 @@ export function createInternalConnector(options: InternalConnectorOptions): Sche
           .slice(0, input.limit);
       }),
 
-    registerPatient: unsupported,
-    reschedule: unsupported,
-    cancel: unsupported,
-    confirmAttendance: unsupported,
+    reschedule: (raw) =>
+      guarded(async () => {
+        const input = parse(rescheduleInputSchema, raw);
+        return prisma.$transaction(async (tx) => {
+          const found = await tx.appointment.findUnique({ where: { id: input.appointmentId } });
+          const professionalId = input.professionalId ?? found?.dentistId;
+          if (!professionalId || !(await lockCalendar(tx, professionalId, input.patientId))) {
+            throw new SchedulingError("NOT_FOUND", "Unknown appointment or professional");
+          }
+          const before = await loadOwn(tx, input.appointmentId, input.patientId);
+          const from = { date: dateFromDb(before.date), ...toRange(before) };
+          const place = { ...input, professionalId };
+          if (
+            before.dentistId === professionalId &&
+            from.date === input.date &&
+            from.start === input.start &&
+            before.status !== "CANCELLED"
+          ) {
+            return toAppointment(before); // a retry
+          }
+          assertChangeable(before);
+          if (toMinutes(from.end) - toMinutes(from.start) !== options.slotMinutes) {
+            throw new SchedulingError("FORBIDDEN", "This appointment has a special length");
+          }
+          await assertFree(tx, place, before.id);
+          const others = await upcomingOf(tx, input.patientId);
+          assertPatientFree(
+            others.filter((a) => a.id !== before.id),
+            place
+          );
+
+          const updated = await tx.appointment.update({
+            where: { id: before.id },
+            data: {
+              dentistId: professionalId,
+              date: dateToDb(input.date),
+              startTime: timeToDb(input.start),
+              endTime: timeToDb(input.end),
+              attendanceConfirmedAt: null,
+              ...(options.booking === "pending" && { status: "REQUESTED" }),
+            },
+            include: APPOINTMENT_INCLUDE,
+          });
+          await dropWaitingNews(tx, before.id);
+          await audit(tx, null, "update", "appointment", before.id, {
+            via: "whatsapp",
+            from: `${from.date} ${from.start}`,
+            to: `${input.date} ${input.start}`,
+          });
+          return toAppointment(updated);
+        });
+      }),
+
+    cancel: (raw) =>
+      guarded(async () => {
+        const input = parse(cancelInputSchema, raw);
+        return prisma.$transaction(async (tx) => {
+          const before = await loadOwn(tx, input.appointmentId, input.patientId);
+          if (before.status === "CANCELLED") return toAppointment(before);
+          assertChangeable(before);
+          const reason = `[WhatsApp] Cancelada pelo paciente${input.reason ? `: ${input.reason}` : ""}`;
+          const updated = await tx.appointment.update({
+            where: { id: before.id },
+            data: {
+              status: "CANCELLED",
+              notes: before.notes ? `${before.notes}\n${reason}` : reason,
+            },
+            include: APPOINTMENT_INCLUDE,
+          });
+          await dropWaitingNews(tx, before.id);
+          await audit(tx, null, "update", "appointment", before.id, {
+            via: "whatsapp",
+            status: [before.status, "CANCELLED"],
+          });
+          return toAppointment(updated);
+        });
+      }),
+
+    confirmAttendance: (raw) =>
+      guarded(async () => {
+        const input = parse(confirmAttendanceInputSchema, raw);
+        return prisma.$transaction(async (tx) => {
+          const before = await loadOwn(tx, input.appointmentId, input.patientId);
+          if (before.attendanceConfirmedAt) return toAppointment(before);
+          const today = clinicNow(now());
+          if (
+            before.status !== "SCHEDULED" ||
+            `${dateFromDb(before.date)} ${timeFromDb(before.endTime)}` <=
+              `${today.date} ${today.time}`
+          ) {
+            throw new SchedulingError("FORBIDDEN", "Only an upcoming confirmed appointment");
+          }
+          const updated = await tx.appointment.update({
+            where: { id: before.id },
+            data: { attendanceConfirmedAt: now() },
+            include: APPOINTMENT_INCLUDE,
+          });
+          await audit(tx, null, "update", "appointment", before.id, {
+            via: "whatsapp",
+            attendance: true,
+          });
+          return toAppointment(updated);
+        });
+      }),
   };
 }

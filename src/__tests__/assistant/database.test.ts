@@ -169,6 +169,123 @@ const booking = (patientId: string, professionalId: string, extra = {}) => ({
     });
   });
 
+  describe("changes by the patient", () => {
+    const key = () => randomUUID();
+    async function booked(options = {}) {
+      const [patientId, dentist] = [await newPatient(), await newDentist()];
+      const { id } = await connector(options).book(booking(patientId, dentist));
+      return { patientId, dentist, id };
+    }
+    const starts = async (professionalId: string) =>
+      (await connector().findSlots({ professionalId, from: MONDAY, to: MONDAY })).map(
+        (s) => s.start
+      );
+    const to = (start: string, end: string) => ({
+      date: MONDAY,
+      start,
+      end,
+      idempotencyKey: key(),
+    });
+
+    it("cancels, frees the time, and records who did it", async () => {
+      const { patientId, dentist, id } = await booked();
+      const cancel = () =>
+        connector().cancel({
+          appointmentId: id,
+          patientId,
+          reason: "viagem",
+          idempotencyKey: key(),
+        });
+      expect(await cancel()).toMatchObject({ status: "cancelled" });
+      expect(await cancel()).toMatchObject({ status: "cancelled" });
+      expect(await starts(dentist)).toContain("09:00");
+      const row = await prisma.appointment.findUniqueOrThrow({ where: { id } });
+      expect(row.notes).toContain("Cancelada pelo paciente: viagem");
+      expect(await prisma.auditLog.count({ where: { entityId: id, action: "update" } })).toBe(1);
+    });
+
+    it("moves, frees the old time, and asks for attendance again", async () => {
+      const { patientId, dentist, id } = await booked();
+      await connector().confirmAttendance({ appointmentId: id, patientId, idempotencyKey: key() });
+      const moved = await connector().reschedule({
+        appointmentId: id,
+        patientId,
+        ...to("11:00", "12:00"),
+      });
+      expect(moved).toMatchObject({ id, start: "11:00", attendanceConfirmed: false });
+      expect(await starts(dentist)).toEqual(["08:00", "09:00", "10:00"]);
+    });
+
+    it("keeps the old time when the new one is taken", async () => {
+      const { patientId, dentist, id } = await booked();
+      await connector().book(
+        booking(await newPatient(), dentist, { start: "10:00", end: "11:00" })
+      );
+      const move = connector().reschedule({
+        appointmentId: id,
+        patientId,
+        ...to("10:00", "11:00"),
+      });
+      await expect(move).rejects.toMatchObject({ code: "CONFLICT" });
+      const [mine] = await connector().listAppointments({ patientId });
+      expect(mine).toMatchObject({ id, start: "09:00", status: "confirmed" });
+    });
+
+    it("gives one free slot to only one of two patients moving at once", async () => {
+      const dentist = await newDentist();
+      const [a, b] = [await newPatient(), await newPatient()];
+      const first = await connector().book(booking(a, dentist, { start: "08:00", end: "09:00" }));
+      const second = await connector().book(booking(b, dentist));
+      const results = await Promise.allSettled([
+        connector().reschedule({ appointmentId: first.id, patientId: a, ...to("11:00", "12:00") }),
+        connector().reschedule({ appointmentId: second.id, patientId: b, ...to("11:00", "12:00") }),
+      ]);
+      expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    });
+
+    it("never touches someone else's appointment", async () => {
+      const { id } = await booked();
+      const own = { appointmentId: id, patientId: await newPatient(), idempotencyKey: key() };
+      for (const attempt of [
+        connector().cancel(own),
+        connector().confirmAttendance(own),
+        connector().reschedule({ ...own, ...to("11:00", "12:00") }),
+      ]) {
+        await expect(attempt).rejects.toMatchObject({ code: "FORBIDDEN" });
+      }
+      expect(await prisma.appointment.findUniqueOrThrow({ where: { id } })).toMatchObject({
+        status: "SCHEDULED",
+        attendanceConfirmedAt: null,
+      });
+    });
+
+    it("respects the clinic's notice for changes", async () => {
+      const { patientId, id } = await booked(); // 09:00, two hours from now
+      const cancel = { appointmentId: id, patientId, idempotencyKey: key() };
+      await expect(connector({ changeNoticeMinutes: 180 }).cancel(cancel)).rejects.toMatchObject({
+        code: "FORBIDDEN",
+      });
+      expect(await connector({ changeNoticeMinutes: 60 }).cancel(cancel)).toMatchObject({
+        status: "cancelled",
+      });
+    });
+
+    it("registers a new number once, and finds it afterwards", async () => {
+      const phone = `+${newPhone()}`;
+      const input = { name: "Bia Lima", phone, dateOfBirth: "1992-03-04", idempotencyKey: key() };
+      const [a, b] = await Promise.all([
+        connector().registerPatient(input),
+        connector().registerPatient(input),
+      ]);
+      expect(a.id).toBe(b.id);
+      expect(await connector().findPatientsByPhone({ phone })).toEqual([a]);
+      const other = connector().registerPatient({ ...input, name: "Outra Pessoa" });
+      await expect(other).rejects.toMatchObject({ code: "CONFLICT" });
+      const unborn = { ...input, phone: `+${newPhone()}`, dateOfBirth: "2030-01-01" };
+      await expect(connector().registerPatient(unborn)).rejects.toMatchObject({ code: "INVALID" });
+    });
+  });
+
   describe("conversations", () => {
     const say =
       (text: string): CallModel =>

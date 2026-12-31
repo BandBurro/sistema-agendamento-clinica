@@ -112,6 +112,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         where: { id },
         data: {
           ...(status && { status }),
+          ...(moved && { attendanceConfirmedAt: null }),
           ...(notes !== undefined && { notes }),
           ...(moved && {
             date: dateToDb(place.date),
