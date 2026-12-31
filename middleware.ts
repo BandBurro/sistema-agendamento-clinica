@@ -12,6 +12,7 @@ const roleAccess: Record<string, Role[]> = {
   "/reports": ["ADMIN"],
   "/front-desk": ["ADMIN", "RECEPTIONIST", "DENTIST"],
   "/call-screen": ["ADMIN", "RECEPTIONIST"],
+  "/waitlist": ["ADMIN", "RECEPTIONIST"],
   "/kanban": ["ADMIN", "RECEPTIONIST"],
   "/time-off": ["ADMIN", "RECEPTIONIST"],
   "/conversations": ["ADMIN", "RECEPTIONIST"],

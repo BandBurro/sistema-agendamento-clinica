@@ -1,8 +1,9 @@
 import { after, NextRequest, NextResponse } from "next/server";
-import { assistantDeps } from "@/connectors/assistant";
+import { assistantDeps, tellStaff } from "@/connectors/assistant";
 import { reportError } from "@/lib/report-error";
 import { sameSecret } from "@/lib/secrets";
 import { processConversation, receiveMessage } from "@/modules/assistant";
+import { answerOffer } from "@/modules/waitlist";
 import { parseEvolutionWebhook } from "@/services/evolution-webhook";
 import { evolutionInstance } from "@/services/notification";
 
@@ -35,7 +36,13 @@ export async function POST(req: NextRequest) {
   const conversations = new Set<string>();
   for (const message of messages) {
     const conversationId = await receiveMessage(message);
-    if (conversationId) conversations.add(conversationId);
+    if (!conversationId) continue;
+    conversations.add(conversationId);
+    const patient = await answerOffer(message.phone, conversationId).catch((err) => {
+      reportError("waitlist answer", err, { conversationId });
+      return null;
+    });
+    if (patient) tellStaff(`ℹ️ ${patient} respondeu à oferta de horário. Veja em Encaixes.`);
   }
 
   after(async () => {

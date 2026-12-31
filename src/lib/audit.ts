@@ -8,7 +8,7 @@ export const audit = (
   tx: Pick<Prisma.TransactionClient, "auditLog">,
   actorId: string | null,
   action: "create" | "update" | "delete" | "export",
-  entity: "appointment" | "patient" | "user" | "dentist" | "service" | "timeOff" | "conversation",
+  entity: "appointment" | "patient" | "user" | "dentist" | "service" | "timeOff" | "conversation" | "waitlist",
   entityId: string,
   details?: Prisma.InputJsonValue
 ) => tx.auditLog.create({ data: { actorId, action, entity, entityId, details } });

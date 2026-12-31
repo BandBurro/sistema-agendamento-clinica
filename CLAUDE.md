@@ -56,6 +56,10 @@ Status changes trigger WhatsApp notifications via the notification service. The 
 
 `src/modules/appointments/visit.ts`: on the day, reception checks a patient in (`arrivedAt`) and reception or the professional calls them (`calledAt`). The status stays `SCHEDULED` until the visit starts. `/front-desk` is the queue; `/call-screen` is for the waiting-room television and shows only a first name and an initial.
 
+### Waitlist
+
+`src/modules/waitlist.ts` (`/waitlist`, "Encaixes" on screen): patients who want a time that is taken, or one before theirs (`appointmentId`). The free times are worked out when the list is read. Staff offer one over WhatsApp or book it; an offer holds nothing, and its `Notification` has a `patientId` instead of an appointment. A reply within a day hands the conversation to staff (`answerOffer`), because the assistant does not know about offers.
+
 ### Reports
 
 `src/modules/reports.ts` counts appointments by outcome for a period (`/reports`, admins only, also as CSV). The no-show rate is no-shows over visits that had an outcome, and `open` counts past ones nobody closed.

@@ -241,11 +241,11 @@ function ChangeAppointment({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  async function send(init: RequestInit, message: string) {
+  async function send(init: RequestInit, message: string, path = "") {
     setSaving(true);
     setError("");
     try {
-      const res = await fetch(`/api/portal/appointments/${appt.id}`, init);
+      const res = await fetch(`/api/portal/appointments/${appt.id}${path}`, init);
       if (res.ok) return onChanged(message);
       setError((await res.json()).error ?? "Não foi possível salvar.");
     } catch {
@@ -258,13 +258,29 @@ function ChangeAppointment({
   const link = "text-sm font-medium py-1.5 disabled:opacity-50";
   if (mode === "idle") {
     return (
-      <div className="rise flex gap-4 pt-1">
+      <div className="rise flex flex-wrap gap-x-4 pt-1">
         <button onClick={() => setMode("move")} className={`${link} text-indigo-600`}>
           Remarcar
         </button>
         <button onClick={() => setMode("cancel")} className={`${link} text-red-600`}>
           Cancelar consulta
         </button>
+        <button
+          disabled={saving}
+          onClick={() =>
+            send(
+              { method: appt.waitlistEntry ? "DELETE" : "POST" },
+              appt.waitlistEntry
+                ? "Você saiu da lista. Sua consulta continua no mesmo horário."
+                : "Combinado. Se surgir um horário antes, a clínica avisa você.",
+              "/waitlist"
+            )
+          }
+          className={`${link} text-gray-600`}
+        >
+          {appt.waitlistEntry ? "Não quero mais horário antes" : "Quero um horário antes"}
+        </button>
+        {error && <p className="w-full text-sm text-red-600">{error}</p>}
       </div>
     );
   }

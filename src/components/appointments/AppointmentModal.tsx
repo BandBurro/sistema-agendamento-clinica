@@ -13,6 +13,7 @@ import { nextStatuses } from "@/modules/appointments/next-statuses";
 import { STATUS_LABELS, STATUS_STYLES } from "@/types";
 import type { AppointmentWithRelations } from "@/types";
 import type { AppointmentStatus } from "@/generated/prisma/client";
+import { WaitlistToggle } from "./WaitlistToggle";
 
 interface Props {
   appointment: AppointmentWithRelations;
@@ -183,6 +184,7 @@ export function AppointmentModal({
           {/* Reschedule */}
           {canReschedule && (
             <div>
+              <WaitlistToggle appointment={appointment} onUpdated={onUpdated} />
               {!showReschedule ? (
                 <button
                   onClick={() => setShowReschedule(true)}
