@@ -5,6 +5,8 @@ import { format, addDays, isToday } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { motion } from "framer-motion";
 import type { AppointmentWithRelations } from "@/types";
+import { LoadingBar } from "@/components/ui/Loading";
+import { useSlide } from "@/components/ui/Motion";
 import { StatusIcon } from "@/components/ui/StatusBadge";
 import { blockClass, laneStyle, layoutLanes, type Lane } from "./blocks";
 import { useClinicNow } from "@/hooks/useClinicNow";
@@ -116,6 +118,7 @@ export function DayDetailView({
   canInteract,
   dentists,
 }: Props) {
+  const slide = useSlide<HTMLDivElement>(day.getTime());
   const now = useClinicNow();
   const today = isToday(day);
   const hours = Array.from({ length: END_HOUR - START_HOUR }, (_, i) => START_HOUR + i);
@@ -330,7 +333,7 @@ export function DayDetailView({
   return (
     <div className="flex-1 flex flex-col overflow-hidden bg-white min-w-0">
       {/* Header */}
-      <div className="flex items-center gap-2 px-4 py-2.5 border-b border-gray-200 shrink-0">
+      <div className="relative flex items-center gap-2 px-4 py-2.5 border-b border-gray-200 shrink-0">
         <button
           onClick={onBack}
           className="flex items-center gap-1 text-sm text-indigo-600 hover:text-indigo-800 font-medium px-2 py-1 rounded hover:bg-indigo-50 transition-colors shrink-0"
@@ -384,11 +387,11 @@ export function DayDetailView({
           </span>
         )}
 
-        {loading && <span className="ml-auto text-xs text-gray-400 shrink-0">Carregando...</span>}
+        <LoadingBar show={loading} />
       </div>
 
       {/* Scrolls sideways where the dentists do not fit */}
-      <div className="flex-1 min-h-0 overflow-x-auto">
+      <div ref={slide} className="flex-1 min-h-0 overflow-x-auto">
         <div className="h-full flex flex-col" style={{ minWidth: 56 + columnCount * 120 }}>
           {columns.length > 0 && (
             <div className="flex border-b border-gray-200 shrink-0">

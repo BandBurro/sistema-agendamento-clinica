@@ -9,6 +9,7 @@ import type { AppointmentStatus, Role } from "@/generated/prisma/client";
 import { toast } from "sonner";
 import { errorMessage } from "@/lib/api-error";
 import { utcDateToLocal } from "@/lib/time";
+import { Reveal } from "@/components/ui/Motion";
 
 interface PatientRow {
   id: string;
@@ -166,11 +167,13 @@ export function PatientsClient({ role, initial }: Props) {
                   </td>
                 </tr>
               ) : (
-                patients.map((patient) => {
+                patients.map((patient, i) => {
                   const lastAppt = patient.appointments[0] ?? null;
                   return (
-                    <tr
+                    <Reveal
+                      as="tr"
                       key={patient.id}
+                      index={i}
                       className="border-b border-gray-100 hover:bg-gray-50 transition-colors"
                     >
                       {/* Nome com avatar */}
@@ -234,7 +237,7 @@ export function PatientsClient({ role, initial }: Props) {
                           )}
                         </div>
                       </td>
-                    </tr>
+                    </Reveal>
                   );
                 })
               )}

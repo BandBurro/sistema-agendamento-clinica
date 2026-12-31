@@ -17,6 +17,8 @@ import {
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { STATUS_LABELS, STATUS_STYLES } from "@/types";
+import { Skeleton } from "@/components/ui/Loading";
+import { CountUp } from "@/components/ui/Motion";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -83,7 +85,9 @@ function StatCard({
     <div className="flex flex-col gap-1 min-w-[90px]">
       <p className="text-xs text-gray-400 leading-none">{label}</p>
       <div className="flex items-baseline gap-2">
-        <span className="text-2xl font-bold tabular-nums text-gray-900 leading-none">{value}</span>
+        <span className="text-2xl font-bold tabular-nums text-gray-900 leading-none">
+          {typeof value === "number" ? <CountUp value={value} /> : value}
+        </span>
         {chip}
       </div>
       {sub && <p className="text-xs text-gray-400 leading-none">{sub}</p>}
@@ -132,12 +136,6 @@ function DonutTooltip({
       <p className="font-semibold text-gray-900">{value}</p>
     </div>
   );
-}
-
-// ── Skeleton ──────────────────────────────────────────────────────────────────
-
-function Skeleton({ className }: { className?: string }) {
-  return <div className={`animate-pulse bg-gray-100 rounded ${className}`} />;
 }
 
 // ── Main component ────────────────────────────────────────────────────────────

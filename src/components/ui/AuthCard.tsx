@@ -5,7 +5,7 @@ export function AuthCard({ title, children }: { title: string; children: React.R
   return (
     <div className="min-h-screen flex flex-col items-center justify-center gap-8 bg-gray-50 px-4">
       <Brand />
-      <div className="w-full max-w-sm bg-white rounded-2xl border border-gray-200 shadow-sm p-8 space-y-4">
+      <div className="rise w-full max-w-sm bg-white rounded-2xl border border-gray-200 shadow-sm p-8 space-y-4">
         <h1 className="text-lg font-semibold text-gray-900">{title}</h1>
         {children}
       </div>

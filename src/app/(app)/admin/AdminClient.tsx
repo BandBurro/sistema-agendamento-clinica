@@ -6,6 +6,8 @@ import type { Role } from "@/generated/prisma/client";
 import { toast } from "sonner";
 import { errorMessage } from "@/lib/api-error";
 import type { WorkingHour } from "@/types";
+import { ActiveMark, CountUp, Expand, Reveal } from "@/components/ui/Motion";
+import { SkeletonList } from "@/components/ui/Loading";
 import { ServicesTab, TimeOffTab } from "./ClinicSettings";
 
 interface UserRow {
@@ -161,20 +163,21 @@ export function AdminClient() {
           <button
             key={t}
             onClick={() => setTab(t)}
-            className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
-              tab === t
-                ? "border-indigo-600 text-indigo-600"
-                : "border-transparent text-gray-500 hover:text-gray-700"
+            className={`px-4 py-2 text-sm font-medium ${
+              tab === t ? "text-indigo-600" : "text-gray-500 hover:text-gray-700"
             }`}
           >
             {TABS[t]}
+            {tab === t && (
+              <ActiveMark group="admin-tab" className="inset-x-0 -bottom-px h-0.5 bg-indigo-600" />
+            )}
           </button>
         ))}
       </div>
 
       {/* Users tab */}
       {tab === "users" && (
-        <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
+        <div className="rise bg-white rounded-2xl border border-gray-200 overflow-hidden">
           <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
             <h2 className="text-base font-semibold text-gray-900">Usuários</h2>
             <button
@@ -185,7 +188,7 @@ export function AdminClient() {
             </button>
           </div>
 
-          {showUserForm && (
+          <Expand open={showUserForm}>
             <form onSubmit={handleCreateUser} className="p-6 border-b border-gray-200 bg-gray-50">
               <div className="grid sm:grid-cols-2 gap-4">
                 <input
@@ -231,10 +234,10 @@ export function AdminClient() {
                 {userFormLoading ? "Criando..." : "Criar Usuário"}
               </button>
             </form>
-          )}
+          </Expand>
 
           {loadingUsers ? (
-            <div className="h-40 flex items-center justify-center text-gray-400 text-sm">Carregando...</div>
+            <div className="p-6"><SkeletonList className="h-10" /></div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
@@ -246,8 +249,8 @@ export function AdminClient() {
                   </tr>
                 </thead>
                 <tbody>
-                  {users.map((user) => (
-                    <tr key={user.id} className="border-b border-gray-100 hover:bg-gray-50">
+                  {users.map((user, i) => (
+                    <Reveal as="tr" key={user.id} index={i} className="border-b border-gray-100 hover:bg-gray-50">
                       <td className="px-6 py-3 font-medium text-gray-900">{user.name}</td>
                       <td className="px-6 py-3 text-gray-500">{user.email ?? "—"}</td>
                       <td className="px-6 py-3">
@@ -271,7 +274,7 @@ export function AdminClient() {
                           {user.active ? "Desativar" : "Ativar"}
                         </button>
                       </td>
-                    </tr>
+                    </Reveal>
                   ))}
                 </tbody>
               </table>
@@ -285,14 +288,14 @@ export function AdminClient() {
 
       {/* Dentists tab */}
       {tab === "dentists" && (
-        <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
+        <div className="rise bg-white rounded-2xl border border-gray-200 overflow-hidden">
           <div className="px-6 py-4 border-b border-gray-200">
             <h2 className="text-base font-semibold text-gray-900">Profissionais</h2>
             <p className="text-xs text-gray-400 mt-0.5">Gerencie especialidades e horários de atendimento.</p>
           </div>
 
           {loadingDentists ? (
-            <div className="h-40 flex items-center justify-center text-gray-400 text-sm">Carregando...</div>
+            <div className="p-6"><SkeletonList className="h-10" /></div>
           ) : dentists.length === 0 ? (
             <div className="h-40 flex items-center justify-center text-gray-400 text-sm">
               Nenhum profissional cadastrado. Crie um usuário com perfil Profissional na aba Usuários.
@@ -341,7 +344,7 @@ function DentistRow({
 }) {
   if (!isEditing) {
     return (
-      <div className="px-6 py-4 flex items-start justify-between gap-4">
+      <div className="rise px-6 py-4 flex items-start justify-between gap-4">
         <div className="space-y-2 flex-1">
           <div className="flex items-center gap-3">
             <p className="font-medium text-gray-900">{dentist.user.name}</p>
@@ -389,7 +392,7 @@ function DentistRow({
   }
 
   return (
-    <div className="px-6 py-5 bg-indigo-50 border-l-4 border-indigo-400 space-y-4">
+    <div className="rise px-6 py-5 bg-indigo-50 border-l-4 border-indigo-400 space-y-4">
       <p className="font-medium text-gray-900">{dentist.user.name}</p>
 
       <div>
@@ -469,8 +472,8 @@ function DentistRow({
 
 function StatCard({ label, value }: { label: string; value: number }) {
   return (
-    <div className="bg-white rounded-xl border border-gray-200 p-4 text-center">
-      <p className="text-2xl font-bold text-gray-900">{value}</p>
+    <div className="lift bg-white rounded-xl border border-gray-200 p-4 text-center">
+      <p className="text-2xl font-bold text-gray-900 tabular-nums"><CountUp value={value} /></p>
       <p className="text-xs text-gray-500 mt-0.5">{label}</p>
     </div>
   );

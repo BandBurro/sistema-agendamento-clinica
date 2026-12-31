@@ -31,10 +31,10 @@ export function KanbanCard({ appointment, onClick, isDragging = false, isPast = 
       style={style}
       {...attributes}
       {...listeners}
-      className={`bg-white rounded-xl border border-gray-200 border-l-[3px] ${STATUS_STYLES[appointment.status].edge} p-3.5 cursor-grab active:cursor-grabbing select-none transition-all duration-150 ${
+      className={`bg-white rounded-xl border border-gray-200 border-l-[3px] ${STATUS_STYLES[appointment.status].edge} p-3.5 cursor-grab active:cursor-grabbing select-none ${
         isDragging
           ? "shadow-2xl rotate-2 scale-105 border-gray-300"
-          : "hover:border-gray-300"
+          : "rise lift hover:border-gray-300"
       } ${isPast ? "opacity-65" : ""}`}
       onClick={(e) => {
         if (!isSortableDragging) {

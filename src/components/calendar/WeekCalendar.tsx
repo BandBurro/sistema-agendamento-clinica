@@ -6,6 +6,8 @@ import { format, addDays, isToday } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { motion } from "framer-motion";
 import type { AppointmentWithRelations } from "@/types";
+import { LoadingBar } from "@/components/ui/Loading";
+import { useSlide } from "@/components/ui/Motion";
 import { StatusIcon } from "@/components/ui/StatusBadge";
 import { blockClass, laneStyle, layoutLanes } from "./blocks";
 import { useClinicNow } from "@/hooks/useClinicNow";
@@ -117,6 +119,7 @@ export function WeekCalendar({
   onCreateRequest,
   canInteract,
 }: Props) {
+  const slide = useSlide<HTMLDivElement>(weekStart.getTime());
   const now = useClinicNow();
   const days = useMemo(
     () => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)),
@@ -312,7 +315,7 @@ export function WeekCalendar({
   return (
     <div className="flex-1 flex flex-col overflow-hidden bg-white min-w-0">
       {/* Week navigation */}
-      <div className="flex items-center gap-2 px-4 py-2.5 border-b border-gray-200 shrink-0">
+      <div className="relative flex items-center gap-2 px-4 py-2.5 border-b border-gray-200 shrink-0">
         <button
           onClick={() => onNavigate(addDays(weekStart, -7))}
           className="p-1.5 rounded hover:bg-gray-100 active:bg-gray-200 text-gray-400 hover:text-gray-700 transition-colors"
@@ -351,11 +354,11 @@ export function WeekCalendar({
           Hoje
         </button>
 
-        {loading && <span className="ml-auto text-xs text-gray-400">Carregando...</span>}
+        <LoadingBar show={loading} />
       </div>
 
       {/* Scrolls sideways where seven days do not fit */}
-      <div className="flex-1 min-h-0 overflow-x-auto">
+      <div ref={slide} className="flex-1 min-h-0 overflow-x-auto">
         <div className="h-full min-w-[728px] flex flex-col">
           {/* Day headers */}
           <div className="flex border-b border-gray-200 bg-white shrink-0">

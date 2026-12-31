@@ -11,6 +11,7 @@ import { StatusBadge, StatusIcon } from "@/components/ui/StatusBadge";
 import { STATUS_LABELS, STATUS_STYLES, VALID_TRANSITIONS } from "@/types";
 import type { AppointmentWithRelations } from "@/types";
 import type { AppointmentStatus } from "@/generated/prisma/client";
+import { Expand } from "@/components/ui/Motion";
 
 interface Props {
   appointment: AppointmentWithRelations;
@@ -196,14 +197,15 @@ export function AppointmentDetailPanel({
         {/* Reschedule */}
         {canReschedule && (
           <div>
-            {!showReschedule ? (
+            {!showReschedule && (
               <button
                 onClick={() => setShowReschedule(true)}
                 className="text-sm text-indigo-600 hover:text-indigo-800 font-medium transition-colors"
               >
                 Reagendar
               </button>
-            ) : (
+            )}
+            <Expand open={showReschedule}>
               <form onSubmit={handleReschedule} className="space-y-2.5 bg-gray-50 rounded-md p-3 border border-gray-200">
                 <p className="text-xs text-gray-400">Reagendar</p>
                 <div>
@@ -231,7 +233,7 @@ export function AppointmentDetailPanel({
                   </button>
                 </div>
               </form>
-            )}
+            </Expand>
           </div>
         )}
       </div>

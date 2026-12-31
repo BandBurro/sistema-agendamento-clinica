@@ -138,10 +138,10 @@ export function NewPatientModal({ patientId, onClose, onCreated }: Props) {
 
   return (
     <div
-      className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4"
+      className="animate-in fade-in-0 duration-200 fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4"
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div className="bg-white rounded-lg shadow-xl w-full max-w-md max-h-full overflow-y-auto">
+      <div className="rise bg-white rounded-lg shadow-xl w-full max-w-md max-h-full overflow-y-auto">
         <div className="flex items-start justify-between p-6 border-b border-gray-200">
           <h3 className="font-semibold text-gray-900 text-lg">
             {patientId ? "Dados do paciente" : "Novo Paciente"}

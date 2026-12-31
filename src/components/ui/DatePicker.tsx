@@ -104,7 +104,7 @@ export function DatePicker({ value, onChange, required, minDate }: Props) {
         width: popoverPos.width,
         zIndex: 9999,
       }}
-      className="bg-white rounded-2xl shadow-xl border border-gray-100 p-4 select-none"
+      className="rise bg-white rounded-2xl shadow-xl border border-gray-100 p-4 select-none"
     >
       {/* Month navigation */}
       <div className="flex items-center justify-between mb-3">
@@ -143,7 +143,7 @@ export function DatePicker({ value, onChange, required, minDate }: Props) {
       </div>
 
       {/* Day grid */}
-      <div className="grid grid-cols-7 gap-y-0.5">
+      <div key={format(viewMonth, "yyyy-MM")} className="rise grid grid-cols-7 gap-y-0.5">
         {days.map((day, i) => {
           const inMonth = isSameMonth(day, viewMonth);
           const isSelected = selected ? isSameDay(day, selected) : false;
@@ -160,7 +160,6 @@ export function DatePicker({ value, onChange, required, minDate }: Props) {
               disabled={isDisabled}
               className={`
                 mx-auto w-9 h-9 flex items-center justify-center rounded-full text-sm font-medium
-                transition-all duration-100 active:scale-95
                 ${isDisabled
                   ? "text-gray-200 cursor-not-allowed bg-transparent"
                   : isSelected

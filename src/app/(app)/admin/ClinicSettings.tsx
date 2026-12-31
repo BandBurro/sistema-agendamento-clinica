@@ -5,6 +5,8 @@ import { format } from "date-fns";
 import { toast } from "sonner";
 import { errorMessage } from "@/lib/api-error";
 import { utcDateToLocal, utcTimeToLocal } from "@/lib/time";
+import { SkeletonList } from "@/components/ui/Loading";
+import { Reveal } from "@/components/ui/Motion";
 
 const INPUT =
   "w-full px-3 py-2 border border-control rounded-lg text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500";
@@ -64,7 +66,7 @@ function Card({
   items: React.ReactNode[] | null;
 }) {
   return (
-    <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
+    <div className="rise bg-white rounded-2xl border border-gray-200 overflow-hidden">
       <div className="px-6 py-4 border-b border-gray-200">
         <h2 className="text-base font-semibold text-gray-900">{title}</h2>
         <p className="text-xs text-gray-500 mt-0.5">{hint}</p>
@@ -72,10 +74,12 @@ function Card({
       <div className="p-6 border-b border-gray-200 bg-gray-50">{form}</div>
       {items?.length ? (
         <ul className="divide-y divide-gray-100">{items}</ul>
+      ) : items ? (
+        <p className="px-6 py-12 text-center text-sm text-gray-500">{empty}</p>
       ) : (
-        <p className="px-6 py-12 text-center text-sm text-gray-500">
-          {items ? empty : "Carregando..."}
-        </p>
+        <div className="p-6">
+          <SkeletonList className="h-8" />
+        </div>
       )}
     </div>
   );
@@ -144,8 +148,13 @@ export function ServicesTab() {
       }
       items={
         items &&
-        items.map((s) => (
-          <li key={s.id} className="flex items-center gap-4 px-6 py-3 text-sm">
+        items.map((s, i) => (
+          <Reveal
+            as="li"
+            key={s.id}
+            index={i}
+            className="flex items-center gap-4 px-6 py-3 text-sm"
+          >
             <span className="flex-1 font-medium text-gray-900">{s.name}</span>
             <span className="text-gray-500">{s.durationMinutes} min</span>
             <span className="text-gray-500 w-24 text-right">
@@ -154,7 +163,7 @@ export function ServicesTab() {
             <button onClick={() => remove(s.id)} className={REMOVE}>
               Remover
             </button>
-          </li>
+          </Reveal>
         ))
       }
     />
@@ -244,8 +253,13 @@ export function TimeOffTab({ dentists }: { dentists: { id: string; user: { name:
       }
       items={
         items &&
-        items.map((t) => (
-          <li key={t.id} className="flex items-center gap-4 px-6 py-3 text-sm">
+        items.map((t, i) => (
+          <Reveal
+            as="li"
+            key={t.id}
+            index={i}
+            className="flex items-center gap-4 px-6 py-3 text-sm"
+          >
             <span className="flex-1">
               <span className="font-medium text-gray-900">
                 {t.dentist?.user.name ?? "Clínica inteira"}
@@ -260,7 +274,7 @@ export function TimeOffTab({ dentists }: { dentists: { id: string; user: { name:
             <button onClick={() => remove(t.id)} className={REMOVE}>
               Remover
             </button>
-          </li>
+          </Reveal>
         ))
       }
     />
