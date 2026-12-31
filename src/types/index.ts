@@ -34,6 +34,8 @@ export interface AppointmentWithRelations {
     user: { id: string; name: string; email: string | null };
   };
   service?: { id: string; name: string } | null;
+  /** Set while the patient waits for an earlier time. */
+  waitlistEntry?: { id: string } | null;
 }
 
 export interface DentistWithUser {

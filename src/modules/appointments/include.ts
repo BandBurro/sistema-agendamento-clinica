@@ -15,5 +15,6 @@ export const APPOINTMENT_INCLUDE = {
       user: { select: { id: true, name: true, email: true } },
     },
   },
+  waitlistEntry: { select: { id: true } },
   service: { select: { id: true, name: true } },
 } as const;

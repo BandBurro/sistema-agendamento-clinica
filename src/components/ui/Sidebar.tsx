@@ -7,6 +7,7 @@ import {
   ChartColumn,
   ClipboardList,
   ConciergeBell,
+  ListPlus,
   MessageCircle,
   Plus,
   Settings,
@@ -51,6 +52,7 @@ const navLinks: NavLink[] = [
     roles: ["ADMIN", "RECEPTIONIST", "DENTIST"],
     icon: ConciergeBell,
   },
+  { href: "/waitlist", label: "Encaixes", roles: ["ADMIN", "RECEPTIONIST"], icon: ListPlus },
   { href: "/kanban", label: "Kanban", roles: ["ADMIN", "RECEPTIONIST"], icon: SquareKanban },
   {
     href: "/patients",

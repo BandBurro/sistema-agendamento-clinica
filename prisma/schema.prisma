@@ -78,6 +78,7 @@ model Dentist {
   user         User          @relation(fields: [userId], references: [id], onDelete: Restrict)
   appointments Appointment[]
   timeOff      TimeOff[]
+  waitlist     WaitlistEntry[]
 }
 
 model Patient {
@@ -98,8 +99,10 @@ model Patient {
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
-  user         User          @relation(fields: [userId], references: [id], onDelete: Restrict)
-  appointments Appointment[]
+  user          User            @relation(fields: [userId], references: [id], onDelete: Restrict)
+  appointments  Appointment[]
+  waitlist      WaitlistEntry[]
+  notifications Notification[]
 }
 
 model Appointment {
@@ -125,12 +128,37 @@ model Appointment {
 
   patient       Patient        @relation(fields: [patientId], references: [id], onDelete: Restrict)
   dentist       Dentist        @relation(fields: [dentistId], references: [id], onDelete: Restrict)
+  waitlistEntry WaitlistEntry?
   service       Service?       @relation(fields: [serviceId], references: [id], onDelete: SetNull)
   notifications Notification[]
 
   @@index([date])
   @@index([dentistId, date])
   @@index([patientId, date])
+}
+
+/// A patient who wants a time that is taken now, or one before the time they have
+model WaitlistEntry {
+  id            String    @id @default(cuid())
+  patientId     String
+  specialty     String
+  /// Null for anyone in the specialty
+  dentistId     String?
+  /// The appointment to bring forward, if they have one
+  appointmentId String?   @unique
+  /// No use to them after this day
+  until         DateTime? @db.Date
+  /// When a free time was last offered over WhatsApp
+  offeredAt     DateTime?
+  /// When they wrote back about that offer
+  answeredAt    DateTime?
+  createdAt     DateTime  @default(now())
+
+  patient     Patient      @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  dentist     Dentist?     @relation(fields: [dentistId], references: [id], onDelete: Cascade)
+  appointment Appointment? @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+
+  @@index([patientId])
 }
 
 /// Something the clinic offers, with how long it takes
@@ -185,6 +213,8 @@ model Notification {
   appointmentId String?
   /// Package B: the appointment's id in the customer's system, instead of appointmentId
   externalId    String?
+  /// Whose message it is, when it is about no appointment
+  patientId     String?
   phone         String?
   message       String             @db.Text
   status        NotificationStatus @default(PENDING)
@@ -199,9 +229,11 @@ model Notification {
   dedupeKey     String?            @unique
 
   appointment Appointment? @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  patient     Patient?     @relation(fields: [patientId], references: [id], onDelete: Cascade)
 
   @@index([status, nextAttemptAt])
   @@index([appointmentId])
+  @@index([patientId])
   @@index([externalId])
 }
 

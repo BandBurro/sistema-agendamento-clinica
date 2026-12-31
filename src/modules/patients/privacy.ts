@@ -21,6 +21,8 @@ export async function exportPatient(id: string) {
       where: { id },
       include: {
         user: { select: { name: true, email: true, createdAt: true } },
+        waitlist: { select: { specialty: true, until: true, createdAt: true } },
+        notifications: { select: { message: true, status: true, createdAt: true } },
         appointments: {
           orderBy: { date: "asc" },
           include: {
@@ -64,6 +66,8 @@ export async function exportPatient(id: string) {
         calledAt: a.calledAt,
         messages: a.notifications,
       })),
+      waitlist: patient.waitlist,
+      otherMessages: patient.notifications,
       whatsappMessages: messages,
     };
   });
@@ -92,12 +96,14 @@ export async function anonymizePatient(
 
     const conversation = await ownConversation(tx, id, patient.phone);
     if (conversation) await tx.assistantConversation.deleteMany({ where: conversation });
+    await tx.waitlistEntry.deleteMany({ where: { patientId: id } });
+    const theirs = { OR: [{ patientId: id }, { appointment: { patientId: id } }] };
     await tx.notification.updateMany({
-      where: { appointment: { patientId: id }, status: "PENDING" },
+      where: { ...theirs, status: "PENDING" },
       data: { status: "SKIPPED" },
     });
     await tx.notification.updateMany({
-      where: { appointment: { patientId: id } },
+      where: theirs,
       data: { phone: null, message: "", lastError: null },
     });
     await tx.appointment.updateMany({ where: { patientId: id }, data: { notes: null } });

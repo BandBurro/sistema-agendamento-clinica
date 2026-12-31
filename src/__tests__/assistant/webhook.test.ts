@@ -8,6 +8,7 @@ jest.mock("@/modules/assistant", () => ({
   processConversation: jest.fn(),
 }));
 jest.mock("@/lib/prisma", () => ({ prisma: {} }));
+jest.mock("@/modules/waitlist", () => ({ answerOffer: jest.fn().mockResolvedValue(null) }));
 
 import { POST } from "@/app/api/webhooks/whatsapp/route";
 import { receiveMessage } from "@/modules/assistant";
