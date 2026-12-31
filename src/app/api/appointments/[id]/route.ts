@@ -1,3 +1,4 @@
+import { reportError } from "@/lib/report-error";
 import { after, NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
@@ -35,7 +36,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 }
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  // Patients request appointments but never edit them
+  // Patients change theirs through /api/portal/appointments
   const { session, error } = await requireAuth(["ADMIN", "RECEPTIONIST", "DENTIST"]);
   if (error) return error;
 
@@ -100,7 +101,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       const moved =
         place.date !== current.date || place.start !== current.start || place.end !== current.end;
 
-      if (moved) await assertValidTime(tx, place, false);
+      if (moved) await assertValidTime(tx, place);
       // Moving, or bringing back a cancelled appointment, needs the time to be free
       if (moved || (existing.status === "CANCELLED" && status === "REQUESTED")) {
         await assertNoClash(tx, place);
@@ -140,14 +141,14 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     });
 
     // After the answer: a slow or failing WhatsApp never holds up the clinic
-    after(() => deliverNotifications().catch(console.error));
+    after(() => deliverNotifications().catch((err) => reportError("notifications", err)));
 
     return NextResponse.json(updated);
   } catch (err) {
     if (err instanceof BookingError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
     }
-    console.error("[appointments PATCH]", err);
+    reportError("appointments PATCH", err);
     return NextResponse.json({ error: "Erro interno do servidor." }, { status: 500 });
   }
 }

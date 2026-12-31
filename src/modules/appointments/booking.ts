@@ -38,23 +38,17 @@ export async function lockCalendar(tx: Tx, dentistId: string, patientId: string)
 }
 
 /**
- * Refuses malformed, past or out-of-hours times. Staff may record something
- * from earlier today; patients may only ask for the future.
+ * Refuses malformed, past or out-of-hours times. For staff, who may record
+ * something from earlier today and may book on a holiday.
  */
-export async function assertValidTime(
-  tx: Tx,
-  place: Placement,
-  byPatient: boolean,
-  now = new Date()
-) {
+export async function assertValidTime(tx: Tx, place: Placement, now = new Date()) {
   const { dentistId, date, start, end } = place;
   if (!isDate(date) || !isTime(start) || !isTime(end)) {
     throw new BookingError("Data ou horário inválido.", 400);
   }
   if (end <= start) throw new BookingError("O fim deve ser depois do início.", 400);
 
-  const today = clinicNow(now);
-  if (date < today.date || (byPatient && date === today.date && start <= today.time)) {
+  if (date < clinicNow(now).date) {
     throw new BookingError("Não é possível agendar no passado.", 400);
   }
 

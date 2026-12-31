@@ -1,5 +1,6 @@
 "use client";
 
+import { clinicToday, mondayOf } from "@/lib/clinic-time";
 import { useState, useCallback, useEffect } from "react";
 import { format, addDays, startOfWeek } from "date-fns";
 import { AnimatePresence, motion } from "framer-motion";
@@ -48,8 +49,7 @@ function StatPill({
 }
 
 function getThisMonday(): Date {
-  const now = new Date();
-  return startOfWeek(now, { weekStartsOn: 1 });
+  return new Date(`${mondayOf(clinicToday())}T00:00`);
 }
 
 export function DashboardClient({ role, dentists, stats }: Props) {

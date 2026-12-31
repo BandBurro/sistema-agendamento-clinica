@@ -1,5 +1,6 @@
 "use client";
 
+import { clinicToday } from "@/lib/clinic-time";
 import { useState } from "react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -216,7 +217,7 @@ export function AppointmentDetailPanel({
                 <p className="text-xs text-gray-400 uppercase tracking-wide">Reagendar</p>
                 <div>
                   <label className="block text-xs text-gray-600 mb-1">Data</label>
-                  <DatePicker value={rescheduleDate} onChange={setRescheduleDate} required minDate={format(new Date(), "yyyy-MM-dd")} />
+                  <DatePicker value={rescheduleDate} onChange={setRescheduleDate} required minDate={clinicToday()} />
                 </div>
                 <div className="flex gap-2">
                   <div className="flex-1">

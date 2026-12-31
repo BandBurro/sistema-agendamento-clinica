@@ -6,7 +6,7 @@
  * startTime → stored as 1970-01-01THH:mm:00Z → getUTC* gives the wall-clock hour
  *
  * We build a local Date (new Date without UTC) so that the result can be
- * directly compared against Date.now() / useServerTime() regardless of
+ * directly compared against Date.now() / useClinicNow() regardless of
  * the browser's UTC offset.
  */
 /**

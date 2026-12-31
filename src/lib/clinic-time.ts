@@ -34,6 +34,9 @@ export function clinicNow(now: Date, timeZone = CLINIC_TIMEZONE): { date: string
   };
 }
 
+/** Today's date at the clinic, "YYYY-MM-DD". */
+export const clinicToday = () => clinicNow(new Date()).date;
+
 export function addDays(date: string, days: number): string {
   const d = new Date(`${date}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
@@ -43,6 +46,10 @@ export function addDays(date: string, days: number): string {
 export function weekdayOf(date: string) {
   return WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()];
 }
+
+/** The Monday that starts this date's week. */
+export const mondayOf = (date: string) =>
+  addDays(date, -((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7));
 
 const FIXED_HOLIDAYS = new Set([
   "01-01",

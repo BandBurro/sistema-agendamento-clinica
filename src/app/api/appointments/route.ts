@@ -1,3 +1,4 @@
+import { reportError } from "@/lib/report-error";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
@@ -69,8 +70,9 @@ export async function GET(req: NextRequest) {
   return NextResponse.json(appointments);
 }
 
+/** Staff booking. Patients use /api/portal/appointments. */
 export async function POST(req: NextRequest) {
-  const { session, error } = await requireAuth(["ADMIN", "RECEPTIONIST", "PATIENT"]);
+  const { session, error } = await requireAuth(["ADMIN", "RECEPTIONIST"]);
   if (error) return error;
 
   try {
@@ -87,23 +89,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Campos obrigatórios ausentes." }, { status: 400 });
     }
 
-    // Patients can only create appointments for themselves
-    if (session!.user.role === "PATIENT") {
-      const patient = await prisma.patient.findUnique({
-        where: { userId: session!.user.id },
-      });
-      if (!patient || patient.id !== patientId) {
-        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-      }
-    }
-
-    const byPatient = session!.user.role === "PATIENT";
     const place = { patientId, dentistId, date, start: startTime, end: endTime };
     const appointment = await prisma.$transaction(async (tx) => {
       if (!(await lockCalendar(tx, dentistId, patientId))) {
         throw new BookingError("Dentista ou paciente não encontrado.", 404);
       }
-      await assertValidTime(tx, place, byPatient);
+      await assertValidTime(tx, place);
       await assertNoClash(tx, place);
       if (serviceId && !(await tx.service.findFirst({ where: { id: serviceId, active: true } }))) {
         throw new BookingError("Serviço não encontrado.", 404);
@@ -130,7 +121,7 @@ export async function POST(req: NextRequest) {
     if (err instanceof BookingError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
     }
-    console.error("[appointments POST]", err);
+    reportError("appointments POST", err);
     return NextResponse.json({ error: "Erro interno do servidor." }, { status: 500 });
   }
 }

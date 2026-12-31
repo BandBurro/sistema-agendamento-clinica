@@ -82,6 +82,7 @@ const announce = (a: Appointment) =>
 /** Today's and tomorrow's appointments the patient was reminded of and has not answered. */
 async function awaitingAttendance(ctx: ToolContext) {
   if (!ctx.patient || !ctx.info.capabilities.confirmAttendance) return [];
+  // Without "from", the port leaves out what is already over today
   const appointments = await ctx.port.listAppointments({
     patientId: ctx.patient.id,
     statuses: ["confirmed"],

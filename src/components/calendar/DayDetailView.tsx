@@ -6,7 +6,7 @@ import { ptBR } from "date-fns/locale";
 import { motion } from "framer-motion";
 import type { AppointmentWithRelations } from "@/types";
 import type { AppointmentStatus } from "@/generated/prisma/client";
-import { useServerTime } from "@/hooks/useServerTime";
+import { useClinicNow } from "@/hooks/useClinicNow";
 import { getAppointmentDateTime, utcTimeToLocal } from "@/lib/time";
 
 const START_HOUR = 7;
@@ -119,7 +119,7 @@ export function DayDetailView({
   onCreateRequest,
   canInteract,
 }: Props) {
-  const now   = useServerTime();
+  const now   = useClinicNow();
   const today = isToday(day);
   const hours = Array.from({ length: END_HOUR - START_HOUR }, (_, i) => START_HOUR + i);
 

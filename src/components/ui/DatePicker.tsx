@@ -1,5 +1,6 @@
 "use client";
 
+import { clinicToday } from "@/lib/clinic-time";
 import { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -187,7 +188,7 @@ export function DatePicker({ value, onChange, required, minDate }: Props) {
         </span>
         <button
           type="button"
-          disabled={minDate ? format(new Date(), "yyyy-MM-dd") < minDate : false}
+          disabled={minDate ? clinicToday() < minDate : false}
           onClick={() => { selectDay(new Date()); setViewMonth(new Date()); }}
           className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 transition-colors px-2 py-0.5 rounded hover:bg-indigo-50 disabled:text-gray-300 disabled:hover:bg-transparent disabled:cursor-not-allowed"
         >

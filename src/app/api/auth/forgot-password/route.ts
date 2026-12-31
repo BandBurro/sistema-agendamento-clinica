@@ -1,3 +1,4 @@
+import { reportError } from "@/lib/report-error";
 import { createHash, randomBytes } from "node:crypto";
 import { after, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -37,7 +38,7 @@ export async function POST(req: NextRequest) {
   }
 
   // After the answer, so that its timing does not reveal the account either
-  after(() => sendLink(email).catch((err) => console.error("[forgot-password]", err)));
+  after(() => sendLink(email).catch((err) => reportError("forgot-password", err)));
   return NextResponse.json({ ok: true });
 }
 

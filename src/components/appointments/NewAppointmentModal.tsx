@@ -6,7 +6,7 @@ import { ptBR } from "date-fns/locale";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { DatePicker } from "@/components/ui/DatePicker";
-import { fromMinutes, toMinutes } from "@/lib/clinic-time";
+import { clinicToday, fromMinutes, isNationalHoliday, toMinutes } from "@/lib/clinic-time";
 import type { DentistWithUser } from "@/types";
 
 interface Props {
@@ -153,7 +153,10 @@ export function NewAppointmentModal({ dentists, prefill, onClose, onCreated }: P
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1.5">Data</label>
-            <DatePicker value={date} onChange={setDate} required minDate={format(new Date(), "yyyy-MM-dd")} />
+            <DatePicker value={date} onChange={setDate} required minDate={clinicToday()} />
+            {isNationalHoliday(date) && (
+              <p className="text-xs text-amber-700 mt-1">Feriado nacional. Só agende se a clínica abrir.</p>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-3">

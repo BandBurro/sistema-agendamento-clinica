@@ -9,13 +9,14 @@ export async function listPatients(query = "", page = 1) {
   const digits = q.replace(/\D/g, "");
   const where: Prisma.PatientWhereInput = q
     ? {
+        anonymizedAt: null,
         OR: [
           { user: { name: { contains: q, mode: "insensitive" } } },
           { user: { email: { contains: q, mode: "insensitive" } } },
           ...(digits.length >= 3 ? [{ phone: { contains: digits } }] : []),
         ],
       }
-    : {};
+    : { anonymizedAt: null };
   const [patients, total] = await Promise.all([
     prisma.patient.findMany({
       where,

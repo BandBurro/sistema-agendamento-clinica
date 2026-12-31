@@ -1,3 +1,4 @@
+import { reportError } from "@/lib/report-error";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-helpers";
@@ -56,7 +57,7 @@ export async function POST(req: NextRequest) {
     });
     return NextResponse.json(user, { status: 201 });
   } catch (err) {
-    console.error("[users POST]", err);
+    reportError("users POST", err);
     return NextResponse.json({ error: "Erro interno do servidor." }, { status: 500 });
   }
 }

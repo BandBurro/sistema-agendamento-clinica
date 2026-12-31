@@ -213,7 +213,7 @@ src/
       stats/           # Dashboard analytics data
   components/
     ui/                # Shared primitives (Navbar, StatusBadge, dialog, sonner)
-    calendar/          # MonthlyCalendar, WeekCalendar, DayDetailView
+    calendar/          # WeekCalendar, DayDetailView
     kanban/            # KanbanBoard, KanbanColumn, KanbanCard
     appointments/      # AppointmentModal, NewAppointmentModal, AppointmentDetailPanel
     dashboard/         # DashboardAnalytics (Recharts)

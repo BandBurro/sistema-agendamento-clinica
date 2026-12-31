@@ -1,12 +1,13 @@
 "use client";
 
+import { clinicToday, mondayOf } from "@/lib/clinic-time";
 import { useMemo, useRef, useState, useEffect } from "react";
 import { format, addDays, isToday } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { motion } from "framer-motion";
 import type { AppointmentWithRelations } from "@/types";
 import type { AppointmentStatus } from "@/generated/prisma/client";
-import { useServerTime } from "@/hooks/useServerTime";
+import { useClinicNow } from "@/hooks/useClinicNow";
 import { getAppointmentDateTime, utcTimeToLocal } from "@/lib/time";
 
 const START_HOUR = 7;
@@ -116,7 +117,7 @@ export function WeekCalendar({
   onCreateRequest,
   canInteract,
 }: Props) {
-  const now = useServerTime();
+  const now = useClinicNow();
   const days = useMemo(
     () => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)),
     [weekStart]
@@ -332,13 +333,7 @@ export function WeekCalendar({
 
         <button
           onClick={() => {
-            const n = new Date();
-            const day = n.getDay();
-            const diff = day === 0 ? -6 : 1 - day;
-            const monday = new Date(n);
-            monday.setDate(n.getDate() + diff);
-            monday.setHours(0, 0, 0, 0);
-            onNavigate(monday);
+            onNavigate(new Date(`${mondayOf(clinicToday())}T00:00`));
           }}
           className="ml-1 text-xs text-indigo-600 hover:text-indigo-800 font-medium px-2.5 py-1 rounded hover:bg-indigo-50 transition-colors"
         >

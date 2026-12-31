@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { fetchAddressByCep } from "@/services/viacep";
 
 /** Formata CEP: XXXXX-XXX */
@@ -24,14 +24,23 @@ function formatPhone(value: string): string {
   return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
 }
 
+/** A stored number, which may have a "+", a mask or no country code, as typed in the form. */
+export function formatStoredPhone(stored: string): string {
+  const digits = stored.replace(/\D/g, "");
+  if (digits.length <= 11) return formatPhone(digits);
+  return digits.startsWith("55") ? formatPhone(digits.slice(2)) : `+${digits}`;
+}
+
 interface Props {
+  /** Edits this patient instead of registering a new one. */
+  patientId?: string;
   onClose: () => void;
   onCreated: () => void;
 }
 
 type CepLookupStatus = "idle" | "loading" | "not-found";
 
-export function NewPatientModal({ onClose, onCreated }: Props) {
+export function NewPatientModal({ patientId, onClose, onCreated }: Props) {
   const [form, setForm] = useState({
     name: "",
     email: "",
@@ -50,6 +59,32 @@ export function NewPatientModal({ onClose, onCreated }: Props) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [cepStatus, setCepStatus] = useState<CepLookupStatus>("idle");
+
+  const [loaded, setLoaded] = useState(!patientId);
+  const [hasLogin, setHasLogin] = useState(false);
+
+  useEffect(() => {
+    if (!patientId) return;
+    let current = true;
+    fetch(`/api/patients/${patientId}`)
+      .then((res) => (res.ok ? res.json() : Promise.reject()))
+      .then((saved) => {
+        if (!current) return;
+        setForm((f) => ({
+          ...(Object.fromEntries(
+            Object.keys(f).map((key) => [key, saved[key] ?? ""])
+          ) as typeof f),
+          phone: formatStoredPhone(saved.phone),
+          cep: formatCEP(saved.cep ?? ""),
+        }));
+        setHasLogin(saved.hasLogin);
+        setLoaded(true);
+      })
+      .catch(() => current && setError("Não foi possível carregar o paciente."));
+    return () => {
+      current = false;
+    };
+  }, [patientId]);
 
   async function handleCepBlur() {
     const digits = form.cep.replace(/\D/g, "");
@@ -80,15 +115,15 @@ export function NewPatientModal({ onClose, onCreated }: Props) {
     setLoading(true);
 
     try {
-      const res = await fetch("/api/patients", {
-        method: "POST",
+      const res = await fetch(patientId ? `/api/patients/${patientId}` : "/api/patients", {
+        method: patientId ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
       });
 
       if (!res.ok) {
         const data = await res.json();
-        setError(data.error || "Erro ao cadastrar paciente.");
+        setError(data.error || "Erro ao salvar paciente.");
         return;
       }
 
@@ -106,9 +141,11 @@ export function NewPatientModal({ onClose, onCreated }: Props) {
       className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4"
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div className="bg-white rounded-lg shadow-xl w-full max-w-md">
+      <div className="bg-white rounded-lg shadow-xl w-full max-w-md max-h-full overflow-y-auto">
         <div className="flex items-start justify-between p-6 border-b border-gray-200">
-          <h3 className="font-semibold text-gray-900 text-lg">Novo Paciente</h3>
+          <h3 className="font-semibold text-gray-900 text-lg">
+            {patientId ? "Dados do paciente" : "Novo Paciente"}
+          </h3>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-xl leading-none">×</button>
         </div>
 
@@ -134,10 +171,12 @@ export function NewPatientModal({ onClose, onCreated }: Props) {
                 value={form.email}
                 onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
                 placeholder="paciente@email.com"
+                disabled={hasLogin}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
 
+            {!patientId && (
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5">
                 Senha inicial{" "}
@@ -152,6 +191,7 @@ export function NewPatientModal({ onClose, onCreated }: Props) {
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
+            )}
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5">Telefone (WhatsApp)</label>
@@ -301,10 +341,10 @@ export function NewPatientModal({ onClose, onCreated }: Props) {
             </button>
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || !loaded}
               className="flex-1 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 disabled:bg-indigo-300 text-white font-medium py-2.5 rounded-md text-sm transition-colors"
             >
-              {loading ? "Cadastrando..." : "Cadastrar Paciente"}
+              {loading ? "Salvando..." : patientId ? "Salvar" : "Cadastrar Paciente"}
             </button>
           </div>
         </form>

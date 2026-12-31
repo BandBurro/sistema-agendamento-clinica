@@ -20,7 +20,5 @@ export default async function PortalPage() {
     );
   }
 
-  return (
-    <PatientPortalClient patientId={patient.id} patientName={session.user.name ?? "Paciente"} />
-  );
+  return <PatientPortalClient patientName={session.user.name ?? "Paciente"} />;
 }

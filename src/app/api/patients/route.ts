@@ -1,3 +1,4 @@
+import { reportError } from "@/lib/report-error";
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { audit } from "@/lib/audit";
@@ -19,6 +20,7 @@ export async function GET(req: NextRequest) {
   const params = req.nextUrl.searchParams;
   if (params.get("view") === "names") {
     const names = await prisma.patient.findMany({
+      where: { anonymizedAt: null },
       select: { id: true, user: { select: { name: true } } },
       orderBy: { user: { name: "asc" } },
     });
@@ -70,7 +72,7 @@ export async function POST(req: NextRequest) {
     });
     return NextResponse.json(user, { status: 201 });
   } catch (err) {
-    console.error("[patients POST]", err);
+    reportError("patients POST", err);
     return NextResponse.json({ error: "Erro interno do servidor." }, { status: 500 });
   }
 }

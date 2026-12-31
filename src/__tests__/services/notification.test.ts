@@ -136,6 +136,20 @@ const sentTexts = () => whatsapp.mock.calls.map(([, init]) => JSON.parse(init.bo
     expect((await rows(b))[0].message).toContain("Responda *SIM*");
   });
 
+  it.each([
+    ["a person is handling the conversation", 1, false],
+    ["the pause is over", -1, true],
+  ])("when %s, asks for an answer: %s", async (_, hours, asks) => {
+    // The same mobile, as WhatsApp may write it: without the ninth digit
+    const conversation = await prisma.assistantConversation.create({
+      data: { phone: "551199990000", pausedUntil: new Date(now.getTime() + hours * HOUR) },
+    });
+    const a = await appointment();
+    await queueReminders(now, { askAttendance: true });
+    await prisma.assistantConversation.delete({ where: { id: conversation.id } });
+    expect((await rows(a))[0].message.includes("SIM")).toBe(asks);
+  });
+
   it("means the clinic's tomorrow, not the server's", async () => {
     await appointment();
     // 22:00 on the 10th in São Paulo is already the 11th in UTC

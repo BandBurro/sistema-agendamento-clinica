@@ -3,6 +3,8 @@
  * transaction as the change it is about, then sent. One that fails is retried,
  * and its row always says what really happened.
  */
+import { reportError } from "@/lib/report-error";
+import { phoneVariants } from "@/lib/phone";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import type { AppointmentStatus, Prisma } from "@/generated/prisma/client";
@@ -131,13 +133,26 @@ export async function queueReminders(
       dentist: { include: { user: { select: { id: true, name: true, email: true } } } },
     },
   });
+  // While a person handles the conversation, or after PARAR, nobody reads the answer
+  const paused = askAttendance
+    ? await prisma.assistantConversation.findMany({
+        where: { pausedUntil: { gt: now } },
+        select: { phone: true },
+      })
+    : [];
+  const unread = new Set(paused.flatMap((c) => phoneVariants(c.phone)));
+  const canAnswer = (phone: string) =>
+    askAttendance && !phoneVariants(phone).some((variant) => unread.has(variant));
   // "Amanhã" stops being true at the clinic's midnight (UTC-3)
   const expiresAt = new Date(`${date}T03:00:00Z`);
   const { count } = await prisma.notification.createMany({
     data: appointments.map((a) => ({
       appointmentId: a.id,
       phone: a.patient.phone,
-      message: reminderMessage(a as unknown as AppointmentWithRelations, askAttendance),
+      message: reminderMessage(
+        a as unknown as AppointmentWithRelations,
+        canAnswer(a.patient.phone)
+      ),
       dedupeKey: `reminder:${a.id}:${date}`,
       expiresAt,
     })),
@@ -184,7 +199,7 @@ export async function deliverNotifications({
       await sendWhatsApp(next.phone, next.message);
     } catch (err) {
       const giveUp = next.attempts >= MAX_ATTEMPTS;
-      console.error(`[notification] ${next.id} attempt ${next.attempts} failed:`, err);
+      reportError("whatsapp delivery", err, { id: next.id, attempt: next.attempts });
       await prisma.notification.updateMany({
         where: { id: next.id, status: "PENDING" },
         data: {

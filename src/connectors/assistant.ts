@@ -1,4 +1,6 @@
 /** Wires the WhatsApp assistant to this installation. */
+import { reportError } from "@/lib/report-error";
+import { after } from "next/server";
 import {
   processConversation,
   unfinishedConversations,
@@ -23,8 +25,15 @@ export async function resumeConversations(now = new Date()): Promise<number> {
   const ids = await unfinishedConversations(now);
   for (const id of ids) {
     await processConversation(id, deps).catch((err) =>
-      console.error("[assistant] conversation failed", { conversationId: id }, err)
+      reportError("assistant", err, { conversationId: id })
     );
   }
   return ids.length;
+}
+
+/** Tells the clinic's staff phone something, after the current request is answered. */
+export function tellStaff(text: string) {
+  const phone = process.env.ASSISTANT_STAFF_PHONE;
+  if (!phone || !isWhatsAppConfigured()) return;
+  after(() => sendWhatsApp(phone, text).catch((err) => reportError("staff note", err)));
 }
