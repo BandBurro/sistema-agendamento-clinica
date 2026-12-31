@@ -74,6 +74,19 @@ function statusMessage(appointment: AppointmentWithRelations): string {
   );
 }
 
+/** Ends a reminder when the assistant can read the answer. */
+export const ATTENDANCE_QUESTION =
+  "Você vem? Responda *SIM* para confirmar, ou escreva para remarcar ou cancelar.";
+
+/** While a person handles the conversation, or after PARAR, nobody reads an answer. */
+async function withoutUnreadQuestion(phone: string, message: string, now: Date) {
+  if (!message.endsWith(ATTENDANCE_QUESTION)) return message;
+  const paused = await prisma.assistantConversation.count({
+    where: { phone: { in: phoneVariants(phone) }, pausedUntil: { gt: now } },
+  });
+  return paused ? message.slice(0, -ATTENDANCE_QUESTION.length).trimEnd() : message;
+}
+
 const reminderMessage = (
   { patient, dentist, startTime }: AppointmentWithRelations,
   askAttendance: boolean
@@ -83,7 +96,7 @@ const reminderMessage = (
   `🕐 *Horário:* ${formatTime(startTime)}\n` +
   `👨‍⚕️ *Dentista:* ${dentist.user.name}\n\n` +
   (askAttendance
-    ? `Você vem? Responda *SIM* para confirmar, ou escreva para remarcar ou cancelar.`
+    ? ATTENDANCE_QUESTION
     : `_Não se esqueça! Clínica Dental_`);
 
 /** Drops messages that a change just made out of date. Returns how many. */
@@ -196,7 +209,10 @@ export async function deliverNotifications({
     }
 
     try {
-      await sendWhatsApp(next.phone, next.message);
+      await sendWhatsApp(
+        next.phone,
+        await withoutUnreadQuestion(next.phone, next.message, now())
+      );
     } catch (err) {
       const giveUp = next.attempts >= MAX_ATTEMPTS;
       reportError("whatsapp delivery", err, { id: next.id, attempt: next.attempts });

@@ -3,6 +3,7 @@ import { addDays, toInstant } from "@/lib/clinic-time";
 import { prisma } from "@/lib/prisma";
 import type { SchedulingEvent } from "@/modules/assistant/contract";
 import { describeSlot } from "@/modules/assistant/tools";
+import { ATTENDANCE_QUESTION } from "@/services/notification";
 
 const DAY_MS = 24 * 60 * 60_000;
 const REMIND_AT = "08:00"; // the day before
@@ -80,9 +81,7 @@ export async function handleEvent(
           message:
             `⏰ Olá, ${appointment.patient.name}! Lembrete da sua consulta: ` +
             `${describeSlot(appointment, appointment.professional.name)}.` +
-            (ask
-              ? " Você vem? Responda *SIM* para confirmar, ou escreva para remarcar ou cancelar."
-              : ""),
+            (ask ? ` ${ATTENDANCE_QUESTION}` : ""),
           nextAttemptAt: remindAt,
           expiresAt: starts,
         },

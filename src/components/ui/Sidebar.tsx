@@ -3,6 +3,7 @@
 import { clinicToday } from "@/lib/clinic-time";
 import {
   CalendarDays,
+  CalendarOff,
   ClipboardList,
   MessageCircle,
   Plus,
@@ -53,6 +54,7 @@ const navLinks: NavLink[] = [
     roles: ["ADMIN", "RECEPTIONIST"],
     icon: MessageCircle,
   },
+  { href: "/time-off", label: "Folgas", roles: ["RECEPTIONIST"], icon: CalendarOff },
   { href: "/portal", label: "Meus Agendamentos", roles: ["PATIENT"], icon: ClipboardList },
   { href: "/admin", label: "Administração", short: "Admin", roles: ["ADMIN"], icon: Settings },
 ];

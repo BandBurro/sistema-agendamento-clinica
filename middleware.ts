@@ -10,6 +10,7 @@ const { auth } = NextAuth(authConfig);
 const roleAccess: Record<string, Role[]> = {
   "/admin": ["ADMIN"],
   "/kanban": ["ADMIN", "RECEPTIONIST"],
+  "/time-off": ["ADMIN", "RECEPTIONIST"],
   "/conversations": ["ADMIN", "RECEPTIONIST"],
   "/patients": ["ADMIN", "RECEPTIONIST", "DENTIST"],
   "/day": ["ADMIN", "RECEPTIONIST", "DENTIST"],
