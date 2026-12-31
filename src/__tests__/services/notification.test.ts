@@ -45,6 +45,7 @@ const sentTexts = () => whatsapp.mock.calls.map(([, init]) => JSON.parse(init.bo
 (process.env.TEST_DATABASE_URL ? describe : describe.skip)("notifications", () => {
   beforeEach(async () => {
     process.env = { ...original, EVOLUTION_API_URL: "http://wa.test", EVOLUTION_API_KEY: "k" };
+    await prisma.notification.deleteMany();
     await prisma.appointment.deleteMany();
     whatsapp.mockReset().mockImplementation(async () => Response.json({ key: { id: "wa" } }));
     global.fetch = whatsapp;

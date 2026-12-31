@@ -1,8 +1,14 @@
 import type { SchedulingPort } from "@/modules/assistant/contract";
+import { createRestConnector } from "./rest";
 import { createInternalConnector, type InternalConnectorOptions } from "./internal";
 
-/** The scheduling system this deployment talks to. */
-export const schedulingPort = (): SchedulingPort => internalScheduling();
+/** The customer's system when SCHEDULING_API_URL is set (Package B), or our own calendar. */
+export function schedulingPort(): SchedulingPort {
+  const { SCHEDULING_API_URL: url, SCHEDULING_API_KEY: key } = process.env;
+  if (!url) return internalScheduling();
+  if (!key) throw new Error("SCHEDULING_API_KEY must be set with SCHEDULING_API_URL");
+  return createRestConnector({ url, key });
+}
 
 /**
  * This app's own calendar, with the clinic's settings. The patient portal uses

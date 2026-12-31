@@ -1,7 +1,7 @@
-import { reportError } from "@/lib/report-error";
-import { createHash, timingSafeEqual } from "node:crypto";
 import { after, NextRequest, NextResponse } from "next/server";
 import { assistantDeps } from "@/connectors/assistant";
+import { reportError } from "@/lib/report-error";
+import { sameSecret } from "@/lib/secrets";
 import { processConversation, receiveMessage } from "@/modules/assistant";
 import { parseEvolutionWebhook } from "@/services/evolution-webhook";
 import { evolutionInstance } from "@/services/notification";
@@ -10,8 +10,6 @@ import { evolutionInstance } from "@/services/notification";
 export const maxDuration = 120;
 
 const SETTLE_MS = 2500;
-
-const sha256 = (value: string) => createHash("sha256").update(value).digest();
 
 /**
  * POST /api/webhooks/whatsapp
@@ -26,7 +24,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Assistant is not configured" }, { status: 503 });
   }
   const given = req.headers.get("authorization") ?? "";
-  if (!timingSafeEqual(sha256(given), sha256(`Bearer ${secret}`))) {
+  if (!sameSecret(given, `Bearer ${secret}`)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
