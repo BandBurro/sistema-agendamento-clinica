@@ -10,6 +10,7 @@ const config: Config = {
   moduleNameMapper: {
     // Jest runs CommonJS; Prisma ships the same files as .js
     "^(@prisma/client/runtime/.+)\\.mjs$": "$1.js",
+    "^@/auth$": "<rootDir>/auth",
     "^@/(.*)$": "<rootDir>/src/$1",
   },
   collectCoverageFrom: [

@@ -1,5 +1,5 @@
 {
-  "buildCommand": "npx prisma migrate deploy && next build",
+  "buildCommand": "if [ \"$VERCEL_ENV\" != preview ] || [ \"$MIGRATE_PREVIEW\" = 1 ]; then npx prisma migrate deploy; fi && next build",
   "crons": [
     {
       "path": "/api/cron/reminders",
