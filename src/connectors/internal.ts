@@ -22,6 +22,7 @@ import {
 } from "@/lib/clinic-time";
 import { dropWaitingNews } from "@/services/notification";
 import { phoneVariants } from "@/lib/phone";
+import { FREES_TIME } from "@/types";
 import { audit } from "@/lib/audit";
 import { lockCalendar, toRange } from "@/modules/appointments/booking";
 import { loadTimeOff } from "@/modules/appointments/time-off";
@@ -67,6 +68,7 @@ const STATUS_FROM_DB: Record<DbStatus, AppointmentStatus> = {
   IN_PROGRESS: "in_progress",
   COMPLETED: "completed",
   CANCELLED: "cancelled",
+  NO_SHOW: "no_show",
 };
 
 const DENTIST_INCLUDE = { user: { select: { name: true } } } as const;
@@ -143,7 +145,7 @@ export function createInternalConnector(options: InternalConnectorOptions): Sche
           where: {
             id: { not: movingId },
             date: dateToDb(place.date),
-            status: { not: "CANCELLED" },
+            status: { notIn: FREES_TIME },
           },
           select: { startTime: true, endTime: true },
         },
@@ -286,7 +288,7 @@ export function createInternalConnector(options: InternalConnectorOptions): Sche
             appointments: {
               where: {
                 date: { gte: dateToDb(from), lte: dateToDb(input.to) },
-                status: { not: "CANCELLED" },
+                status: { notIn: FREES_TIME },
               },
               select: { date: true, startTime: true, endTime: true },
             },

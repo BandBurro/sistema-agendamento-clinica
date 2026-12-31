@@ -86,6 +86,12 @@ export const STATUS_STYLES: Record<
     edge: "border-l-cancelled",
     color: "var(--color-cancelled)",
   },
+  NO_SHOW: {
+    soft: "bg-no-show-tint text-no-show-ink border-no-show/30",
+    solid: "bg-no-show",
+    edge: "border-l-no-show",
+    color: "var(--color-no-show)",
+  },
 };
 
 export const STATUS_LABELS: Record<AppointmentStatus, string> = {
@@ -94,12 +100,17 @@ export const STATUS_LABELS: Record<AppointmentStatus, string> = {
   IN_PROGRESS: "Em Atendimento",
   COMPLETED: "Concluído",
   CANCELLED: "Cancelado",
+  NO_SHOW: "Não compareceu",
 };
 
 export const VALID_TRANSITIONS: Record<AppointmentStatus, AppointmentStatus[]> = {
   REQUESTED: ["SCHEDULED", "CANCELLED"],
-  SCHEDULED: ["REQUESTED", "IN_PROGRESS", "CANCELLED"],
+  SCHEDULED: ["REQUESTED", "IN_PROGRESS", "NO_SHOW", "CANCELLED"],
   IN_PROGRESS: ["SCHEDULED", "COMPLETED", "CANCELLED"],
   COMPLETED: ["IN_PROGRESS"],
   CANCELLED: ["REQUESTED"],
+  NO_SHOW: ["SCHEDULED"],
 };
+
+/** An appointment in one of these no longer holds its time. */
+export const FREES_TIME: AppointmentStatus[] = ["CANCELLED", "NO_SHOW"];

@@ -9,6 +9,7 @@ const { auth } = NextAuth(authConfig);
 // Role-based access map: which roles can access which path prefixes
 const roleAccess: Record<string, Role[]> = {
   "/admin": ["ADMIN"],
+  "/reports": ["ADMIN"],
   "/front-desk": ["ADMIN", "RECEPTIONIST", "DENTIST"],
   "/call-screen": ["ADMIN", "RECEPTIONIST"],
   "/kanban": ["ADMIN", "RECEPTIONIST"],

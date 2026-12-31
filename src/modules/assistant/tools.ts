@@ -119,6 +119,7 @@ const STATUS_PT: Record<Appointment["status"], string> = {
   confirmed: "confirmada",
   in_progress: "em atendimento",
   completed: "realizada",
+  no_show: "não compareceu",
   cancelled: "cancelada",
 };
 
@@ -293,7 +294,7 @@ export const TOOLS = {
         const past = await ctx.port.listAppointments({
           patientId,
           from: addDays(ctx.today, -365),
-          statuses: ["completed", "cancelled"],
+          statuses: ["completed", "cancelled", "no_show"],
           limit: 50,
         });
         return past.slice(-5).map((a) => issueAppointment(ctx, a));

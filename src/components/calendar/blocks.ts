@@ -1,10 +1,10 @@
 import type { AppointmentStatus } from "@/generated/prisma/client";
-import { STATUS_STYLES } from "@/types";
+import { FREES_TIME, STATUS_STYLES } from "@/types";
 
 /** How an appointment looks on every calendar. */
 export const blockClass = (status: AppointmentStatus) =>
   `rounded-md border border-l-[3px] ${STATUS_STYLES[status].soft} ${STATUS_STYLES[status].edge} ${
-    status === "CANCELLED" ? "line-through" : ""
+    FREES_TIME.includes(status) ? "line-through" : ""
   }`;
 
 interface Timed {

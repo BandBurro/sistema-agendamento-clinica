@@ -8,7 +8,8 @@ import { toast } from "sonner";
 import { utcDateToLocal, utcTimeToLocal } from "@/lib/time";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { StatusBadge, StatusIcon } from "@/components/ui/StatusBadge";
-import { STATUS_LABELS, STATUS_STYLES, VALID_TRANSITIONS } from "@/types";
+import { nextStatuses } from "@/modules/appointments/next-statuses";
+import { STATUS_LABELS, STATUS_STYLES } from "@/types";
 import type { AppointmentWithRelations } from "@/types";
 import type { AppointmentStatus } from "@/generated/prisma/client";
 import { Expand } from "@/components/ui/Motion";
@@ -45,7 +46,7 @@ export function AppointmentDetailPanel({
   const [rescheduleStart, setRescheduleStart] = useState(toTimeString(appointment.startTime));
   const [rescheduleEnd, setRescheduleEnd] = useState(toTimeString(appointment.endTime));
 
-  const validNext = VALID_TRANSITIONS[appointment.status];
+  const validNext = nextStatuses(appointment);
 
   async function updateStatus(newStatus: AppointmentStatus) {
     setLoading(true);

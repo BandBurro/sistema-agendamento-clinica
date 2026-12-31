@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { addDays, clinicToday, dateFromDb, dateToDb, mondayOf } from "@/lib/clinic-time";
 import { prisma } from "@/lib/prisma";
+import { FREES_TIME } from "@/types";
 import { requireAuth } from "@/lib/auth-helpers";
 
 export async function GET() {
@@ -44,6 +45,7 @@ export async function GET() {
     IN_PROGRESS: 0,
     COMPLETED: 0,
     CANCELLED: 0,
+    NO_SHOW: 0,
   };
   for (const a of currentWeekAppts) statusCount[a.status]++;
   const statusBreakdown = Object.entries(statusCount)
@@ -54,7 +56,7 @@ export async function GET() {
   const dentistAppts = await prisma.appointment.findMany({
     where: {
       date: currentWeek,
-      status: { notIn: ["CANCELLED"] },
+      status: { notIn: FREES_TIME },
     },
     select: {
       dentistId: true,

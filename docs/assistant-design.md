@@ -122,6 +122,7 @@ contracts cannot drift apart.
 | `confirmed`            | `SCHEDULED`                                                                |
 | `in_progress`          | `IN_PROGRESS`                                                              |
 | `completed`            | `COMPLETED`                                                                |
+| `no_show`              | `NO_SHOW`                                                                  |
 | `cancelled`            | `CANCELLED`                                                                |
 | `Professional`         | `Dentist` joined with its `User` name                                      |
 | `capabilities.booking` | `pending`: a patient's booking is created as `REQUESTED`, as in the portal |

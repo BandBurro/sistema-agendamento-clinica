@@ -1,6 +1,7 @@
 /** Checks every appointment must pass before it takes a place on the calendar. */
 import { Prisma } from "@/generated/prisma/client";
 import { clinicNow, dateFromDb, dateToDb, timeFromDb } from "@/lib/clinic-time";
+import { FREES_TIME } from "@/types";
 import { loadTimeOff } from "./time-off";
 import { isDate, isTime, overlaps, parseWorkingHours, worksDuring, type TimeRange } from "./rules";
 
@@ -76,7 +77,7 @@ export async function assertNoClash(tx: Tx, place: Placement, confirmedOnly = fa
     where: {
       id: { not: place.appointmentId },
       date: dateToDb(place.date),
-      status: { notIn: confirmedOnly ? ["CANCELLED", "REQUESTED"] : ["CANCELLED"] },
+      status: { notIn: confirmedOnly ? [...FREES_TIME, "REQUESTED"] : FREES_TIME },
       OR: [{ dentistId: place.dentistId }, { patientId: place.patientId }],
     },
     select: { dentistId: true, startTime: true, endTime: true },

@@ -46,6 +46,9 @@
   --color-cancelled: #6b7671;
   --color-cancelled-tint: #eceeea;
   --color-cancelled-ink: #4a5551;
+  --color-no-show: #be123c;
+  --color-no-show-tint: #ffe4e6;
+  --color-no-show-ink: #881337;
 
   /* 6px blocks, 8px controls, 12px cards. Cards are flat; only overlays cast a shadow. */
   --radius-md: 6px;

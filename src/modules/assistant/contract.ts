@@ -144,6 +144,7 @@ export const appointmentStatusSchema = z.enum([
   "in_progress",
   "completed",
   "cancelled",
+  "no_show",
 ]);
 
 export const appointmentSchema = z.object({
