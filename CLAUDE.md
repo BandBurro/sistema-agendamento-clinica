@@ -73,6 +73,9 @@ Database tests need `TEST_DATABASE_URL` (a disposable database with migrations a
 - `Service` (duration, price) and `TimeOff` (one dentist, or the whole clinic when `dentistId` is null). Time off blocks every booking through `src/modules/appointments/time-off.ts`.
 - Changes to appointments, people, services and time off are recorded with `audit(tx, …)` from `src/lib/audit.ts`. Never put health information in its details.
 - Deleting a user, patient or dentist who still has records is refused by the database. Deactivate people instead.
+- Patients act through `internalScheduling()` (`src/connectors/index.ts`) from both WhatsApp and the portal (`src/modules/portal.ts`), so both follow the same rules. Staff routes use `src/modules/appointments/booking.ts`, which may book on holidays.
+- Removing a patient's data (`src/modules/patients/privacy.ts`) keeps the row without anything personal. New personal fields must be added to its export and removal.
+- Report unexpected server errors with `reportError` from `src/lib/report-error.ts`.
 - Validate request bodies with the schemas in `src/lib/validations/`.
 
 ### External Services
@@ -112,6 +115,7 @@ NEXTAUTH_URL=
 EVOLUTION_API_URL=
 EVOLUTION_API_KEY=
 EVOLUTION_INSTANCE=  # defaults to "clinica"
+ERROR_WEBHOOK_URL= # optional, announces server errors
 CRON_SECRET=      # reminders are refused in production without it
 SMTP_URL=         # with EMAIL_FROM; production refuses online sign-up without both
 EMAIL_FROM=

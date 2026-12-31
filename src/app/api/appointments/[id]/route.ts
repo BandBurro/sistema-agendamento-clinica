@@ -1,3 +1,4 @@
+import { reportError } from "@/lib/report-error";
 import { after, NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
@@ -140,14 +141,14 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     });
 
     // After the answer: a slow or failing WhatsApp never holds up the clinic
-    after(() => deliverNotifications().catch(console.error));
+    after(() => deliverNotifications().catch((err) => reportError("notifications", err)));
 
     return NextResponse.json(updated);
   } catch (err) {
     if (err instanceof BookingError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
     }
-    console.error("[appointments PATCH]", err);
+    reportError("appointments PATCH", err);
     return NextResponse.json({ error: "Erro interno do servidor." }, { status: 500 });
   }
 }

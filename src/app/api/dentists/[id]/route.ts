@@ -1,3 +1,4 @@
+import { reportError } from "@/lib/report-error";
 import { NextRequest, NextResponse } from "next/server";
 import { audit } from "@/lib/audit";
 import { requireAuth } from "@/lib/auth-helpers";
@@ -26,7 +27,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     });
     return NextResponse.json(dentist);
   } catch (err) {
-    console.error("[dentists PATCH]", err);
+    reportError("dentists PATCH", err);
     return NextResponse.json({ error: "Erro interno do servidor." }, { status: 500 });
   }
 }

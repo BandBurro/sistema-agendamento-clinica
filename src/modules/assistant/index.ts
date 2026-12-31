@@ -2,6 +2,7 @@
  * Conversations: stores what arrives, runs one turn at a time per phone
  * number, and sends the replies.
  */
+import { reportError } from "@/lib/report-error";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@/generated/prisma/client";
 import type { SchedulingPort } from "./contract";
@@ -37,14 +38,14 @@ export interface Inbound {
 const TURN_MS = 90_000;
 const LOCK_MS = 110_000;
 /** After a handoff the assistant stays silent this long. */
-const HANDOFF_MS = 12 * 60 * 60_000;
+export const HANDOFF_MS = 12 * 60 * 60_000;
 /** A conversation idle this long starts over. */
 const IDLE_MS = 6 * 60 * 60_000;
 const MAX_MESSAGES_PER_HOUR = 40;
 
 const STOP_WORDS = new Set(["parar", "pare", "stop"]);
 const RESUME_WORDS = new Set(["voltar"]);
-const NEVER = new Date("9999-01-01T00:00:00Z");
+export const NEVER = new Date("9999-01-01T00:00:00Z");
 const STOP_REPLY =
   "Certo, a assistente virtual não vai mais responder por aqui. Para voltar a falar com ela, envie VOLTAR.";
 const LIMIT_REPLY =
@@ -192,7 +193,7 @@ async function answer(conversationId: string, deps: AssistantDeps, now: () => Da
       deadline: Date.now() + TURN_MS,
     });
   } catch (err) {
-    console.error("[assistant] turn failed", { conversationId }, err);
+    reportError("assistant turn", err, { conversationId });
     result = failedTurn();
   }
 
@@ -241,6 +242,6 @@ async function tellStaff(deps: AssistantDeps, text: string) {
   try {
     await deps.send(deps.staffPhone, text);
   } catch (err) {
-    console.error("[assistant] staff alert failed", err);
+    reportError("assistant staff alert", err);
   }
 }

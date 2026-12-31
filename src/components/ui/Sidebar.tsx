@@ -55,6 +55,14 @@ function UsersIcon() {
   );
 }
 
+function ChatIcon() {
+  return (
+    <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.86 9.86 0 01-4.26-.95L3 20l1.4-3.72C3.5 15.04 3 13.57 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+    </svg>
+  );
+}
+
 interface NavLink {
   href: string;
   label: string;
@@ -66,6 +74,7 @@ const navLinks: NavLink[] = [
   { href: "/dashboard", label: "Calendário",        roles: ["ADMIN", "RECEPTIONIST", "DENTIST"], icon: <CalendarIcon /> },
   { href: "/kanban",    label: "Kanban",             roles: ["ADMIN", "RECEPTIONIST"],            icon: <KanbanIcon /> },
   { href: "/patients",  label: "Pacientes",          roles: ["ADMIN", "RECEPTIONIST", "DENTIST"], icon: <UsersIcon /> },
+  { href: "/conversations", label: "Conversas",      roles: ["ADMIN", "RECEPTIONIST"],            icon: <ChatIcon /> },
   { href: "/portal",    label: "Meus Agendamentos", roles: ["PATIENT"],                          icon: <ClipboardIcon /> },
   { href: "/admin",     label: "Administração",     roles: ["ADMIN"],                            icon: <SettingsIcon /> },
 ];

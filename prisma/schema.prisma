@@ -76,8 +76,8 @@ model Dentist {
 }
 
 model Patient {
-  id           String   @id @default(cuid())
-  userId       String   @unique
+  id           String    @id @default(cuid())
+  userId       String    @unique
   phone        String
   dateOfBirth  DateTime
   medicalNotes String?
@@ -87,9 +87,11 @@ model Patient {
   complemento  String?
   bairro       String?
   cidade       String?
-  uf           String?  @db.Char(2)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  uf           String?   @db.Char(2)
+  /// Set when personal data was removed at the patient's request
+  anonymizedAt DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
   user         User          @relation(fields: [userId], references: [id], onDelete: Restrict)
   appointments Appointment[]
@@ -117,6 +119,7 @@ model Appointment {
   service       Service?       @relation(fields: [serviceId], references: [id], onDelete: SetNull)
   notifications Notification[]
 
+  @@index([date])
   @@index([dentistId, date])
   @@index([patientId, date])
 }
@@ -210,6 +213,8 @@ model AssistantConversation {
   updatedAt     DateTime  @updatedAt
 
   messages AssistantMessage[]
+
+  @@index([lastMessageAt])
 }
 
 model AssistantMessage {
@@ -226,4 +231,5 @@ model AssistantMessage {
   conversation AssistantConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
 
   @@index([conversationId, handledAt])
+  @@index([conversationId, createdAt])
 }

@@ -1,3 +1,4 @@
+import { reportError } from "@/lib/report-error";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { after, NextRequest, NextResponse } from "next/server";
 import { assistantDeps } from "@/connectors/assistant";
@@ -44,7 +45,7 @@ export async function POST(req: NextRequest) {
       try {
         await processConversation(conversationId, { ...deps, settleMs: SETTLE_MS });
       } catch (err) {
-        console.error("[assistant] conversation failed", { conversationId }, err);
+        reportError("assistant", err, { conversationId });
       }
     }
   });

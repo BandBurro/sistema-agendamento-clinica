@@ -4,6 +4,7 @@
  * It queries Prisma directly because the patients, dentists and appointments
  * modules do not exist yet. When they do, the queries move behind them.
  */
+import { reportError } from "@/lib/report-error";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@/generated/prisma/client";
@@ -112,7 +113,7 @@ async function guarded<T>(work: () => Promise<T>): Promise<T> {
     return await work();
   } catch (err) {
     if (err instanceof SchedulingError) throw err;
-    console.error("[scheduling]", err);
+    reportError("scheduling", err);
     throw new SchedulingError("UNAVAILABLE", "Scheduling is unavailable");
   }
 }

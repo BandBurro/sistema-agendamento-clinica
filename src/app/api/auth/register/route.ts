@@ -1,3 +1,4 @@
+import { reportError } from "@/lib/report-error";
 import { NextRequest, NextResponse } from "next/server";
 import { randomBytes } from "crypto";
 import bcrypt from "bcryptjs";
@@ -103,7 +104,7 @@ export async function POST(req: NextRequest) {
       ({ devLink } = await sendVerificationEmail(email, name, verifyToken));
     } catch (err) {
       // Without the email the account could never be used, so let them try again
-      console.error("[register] verification email", err);
+      reportError("register email", err);
       await prisma.$transaction([
         prisma.patient.delete({ where: { userId: user.id } }),
         prisma.user.delete({ where: { id: user.id } }),
@@ -122,7 +123,7 @@ export async function POST(req: NextRequest) {
       { status: 201 },
     );
   } catch (err) {
-    console.error("[register]", err);
+    reportError("register", err);
     return NextResponse.json({ error: "Erro interno do servidor." }, { status: 500 });
   }
 }

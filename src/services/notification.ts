@@ -3,6 +3,7 @@
  * transaction as the change it is about, then sent. One that fails is retried,
  * and its row always says what really happened.
  */
+import { reportError } from "@/lib/report-error";
 import { phoneVariants } from "@/lib/phone";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -198,7 +199,7 @@ export async function deliverNotifications({
       await sendWhatsApp(next.phone, next.message);
     } catch (err) {
       const giveUp = next.attempts >= MAX_ATTEMPTS;
-      console.error(`[notification] ${next.id} attempt ${next.attempts} failed:`, err);
+      reportError("whatsapp delivery", err, { id: next.id, attempt: next.attempts });
       await prisma.notification.updateMany({
         where: { id: next.id, status: "PENDING" },
         data: {

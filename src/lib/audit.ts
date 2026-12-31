@@ -7,8 +7,8 @@ import type { Prisma } from "@/generated/prisma/client";
 export const audit = (
   tx: Pick<Prisma.TransactionClient, "auditLog">,
   actorId: string | null,
-  action: "create" | "update" | "delete",
-  entity: "appointment" | "patient" | "user" | "dentist" | "service" | "timeOff",
+  action: "create" | "update" | "delete" | "export",
+  entity: "appointment" | "patient" | "user" | "dentist" | "service" | "timeOff" | "conversation",
   entityId: string,
   details?: Prisma.InputJsonValue
 ) => tx.auditLog.create({ data: { actorId, action, entity, entityId, details } });

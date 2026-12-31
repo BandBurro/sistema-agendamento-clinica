@@ -5,7 +5,9 @@ import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { NewPatientModal } from "@/components/ui/NewPatientModal";
-import type { AppointmentStatus } from "@/generated/prisma/client";
+import type { AppointmentStatus, Role } from "@/generated/prisma/client";
+import { toast } from "sonner";
+import { errorMessage } from "@/lib/api-error";
 import { utcDateToLocal } from "@/lib/time";
 
 interface PatientRow {
@@ -16,6 +18,7 @@ interface PatientRow {
 }
 
 interface Props {
+  role: Role;
   initial: { patients: PatientRow[]; total: number };
 }
 
@@ -47,13 +50,15 @@ function SearchIcon() {
   );
 }
 
-export function PatientsClient({ initial }: Props) {
+export function PatientsClient({ role, initial }: Props) {
   const [{ patients, total }, setResult] = useState(initial);
   const [search, setSearch] = useState("");
   /** The search the list on screen answers. */
   const [shown, setShown] = useState("");
   const [page, setPage] = useState(1);
   const [showNewPatient, setShowNewPatient] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
+  const canEdit = role !== "DENTIST";
   const latest = useRef(0);
 
   async function load(query: string, toPage: number) {
@@ -65,6 +70,20 @@ export function PatientsClient({ initial }: Props) {
     setResult(await res.json());
     setShown(query);
     setPage(toPage);
+  }
+
+  async function erase({ id, user }: PatientRow) {
+    const sure = window.confirm(
+      `Excluir os dados pessoais de ${user.name}? Isso apaga nome, contato, endereço, observações médicas e conversas, e não pode ser desfeito.\n\nConfirme antes se a clínica ainda precisa guardar o prontuário por lei.`
+    );
+    if (!sure) return;
+    const res = await fetch(`/api/patients/${id}`, { method: "DELETE" }).catch(() => null);
+    if (!res?.ok) {
+      toast.error(res ? await errorMessage(res, "Não foi possível excluir.") : "Erro de conexão.");
+      return;
+    }
+    toast.success("Dados pessoais excluídos.");
+    load(shown, page);
   }
 
   useEffect(() => {
@@ -82,8 +101,7 @@ export function PatientsClient({ initial }: Props) {
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Pacientes</h1>
           <p className="text-sm text-gray-500 mt-0.5">
-            {total} paciente{total !== 1 ? "s" : ""}{" "}
-            {shown ? "encontrado" : "cadastrado"}
+            {total} paciente{total !== 1 ? "s" : ""} {shown ? "encontrado" : "cadastrado"}
             {total !== 1 ? "s" : ""}
           </p>
         </div>
@@ -92,7 +110,12 @@ export function PatientsClient({ initial }: Props) {
           className="bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors flex items-center gap-1.5"
         >
           <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 4v16m8-8H4" />
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2.5}
+              d="M12 4v16m8-8H4"
+            />
           </svg>
           Novo Paciente
         </button>
@@ -116,7 +139,7 @@ export function PatientsClient({ initial }: Props) {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-gray-200">
-                {["Nome", "Email", "Telefone", "Última consulta", "Status"].map((h) => (
+                {["Nome", "Email", "Telefone", "Última consulta", "Status", "Ações"].map((h) => (
                   <th
                     key={h}
                     className="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase tracking-wide"
@@ -129,7 +152,7 @@ export function PatientsClient({ initial }: Props) {
             <tbody>
               {patients.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-6 py-12 text-center text-gray-400 text-sm">
+                  <td colSpan={6} className="px-6 py-12 text-center text-gray-400 text-sm">
                     {shown
                       ? "Nenhum paciente encontrado para essa busca."
                       : "Nenhum paciente cadastrado ainda."}
@@ -172,6 +195,34 @@ export function PatientsClient({ initial }: Props) {
                       <td className="px-6 py-3">
                         {lastAppt ? <StatusBadge status={lastAppt.status} /> : <NoBadge />}
                       </td>
+
+                      <td className="px-6 py-3 whitespace-nowrap space-x-4">
+                        {canEdit && (
+                          <button
+                            onClick={() => setEditing(patient.id)}
+                            className="text-indigo-600 font-medium"
+                          >
+                            Editar
+                          </button>
+                        )}
+                        {role === "ADMIN" && (
+                          <>
+                            <a
+                              href={`/api/patients/${patient.id}/export`}
+                              download
+                              className="text-indigo-600 font-medium"
+                            >
+                              Exportar
+                            </a>
+                            <button
+                              onClick={() => erase(patient)}
+                              className="text-red-600 font-medium"
+                            >
+                              Excluir dados
+                            </button>
+                          </>
+                        )}
+                      </td>
                     </tr>
                   );
                 })
@@ -199,6 +250,14 @@ export function PatientsClient({ initial }: Props) {
             Próxima
           </button>
         </div>
+      )}
+
+      {editing && (
+        <NewPatientModal
+          patientId={editing}
+          onClose={() => setEditing(null)}
+          onCreated={() => load(shown, page)}
+        />
       )}
 
       {/* Modal de novo paciente */}

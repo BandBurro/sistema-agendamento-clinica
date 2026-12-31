@@ -184,6 +184,10 @@ export function PatientPortalClient({ patientName }: Props) {
           )}
         </>
       )}
+
+      <a href="/api/portal/data" download className="inline-block text-sm text-indigo-600">
+        Baixar meus dados
+      </a>
     </div>
   );
 }

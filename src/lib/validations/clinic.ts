@@ -16,38 +16,44 @@ const time = z.string("Horário inválido.").refine(isTime, "Horário inválido.
 const date = z.string("Data inválida.").refine(isDate, "Data inválida.");
 const email = z.string("Email inválido.").trim().email("Email inválido.");
 
+const patientFields = z.object({
+  name: required("Nome"),
+  email: z
+    .union([z.literal("").transform(() => null), email])
+    .nullish()
+    .transform((v) => v ?? null),
+  password: z
+    .union([z.literal("").transform(() => null), passwordSchema])
+    .nullish()
+    .transform((v) => v ?? null),
+  phone: z
+    .string("Telefone inválido.")
+    .refine((v) => [10, 11, 12, 13].includes(v.replace(/\D/g, "").length), "Telefone inválido."),
+  dateOfBirth: date,
+  medicalNotes: optionalText,
+  cep: z
+    .string()
+    .nullish()
+    .transform((v) => v?.replace(/\D/g, "") || null)
+    .refine((v) => !v || v.length === 8, "CEP inválido."),
+  logradouro: optionalText,
+  numero: optionalText,
+  complemento: optionalText,
+  bairro: optionalText,
+  cidade: optionalText,
+  uf: optionalText
+    .transform((v) => v?.toUpperCase() ?? null)
+    .refine((v) => !v || /^[A-Z]{2}$/.test(v), "UF inválida."),
+});
+
 /** Patients need no login. With an email they can also choose a password later. */
-export const patientSchema = z
-  .object({
-    name: required("Nome"),
-    email: z
-      .union([z.literal("").transform(() => null), email])
-      .nullish()
-      .transform((v) => v ?? null),
-    password: z
-      .union([z.literal("").transform(() => null), passwordSchema])
-      .nullish()
-      .transform((v) => v ?? null),
-    phone: z
-      .string("Telefone inválido.")
-      .refine((v) => [10, 11, 12, 13].includes(v.replace(/\D/g, "").length), "Telefone inválido."),
-    dateOfBirth: date,
-    medicalNotes: optionalText,
-    cep: z
-      .string()
-      .nullish()
-      .transform((v) => v?.replace(/\D/g, "") || null)
-      .refine((v) => !v || v.length === 8, "CEP inválido."),
-    logradouro: optionalText,
-    numero: optionalText,
-    complemento: optionalText,
-    bairro: optionalText,
-    cidade: optionalText,
-    uf: optionalText
-      .transform((v) => v?.toUpperCase() ?? null)
-      .refine((v) => !v || /^[A-Z]{2}$/.test(v), "UF inválida."),
-  })
-  .refine((p) => !p.password || p.email, "Para ter senha, o paciente precisa de um email.");
+export const patientSchema = patientFields.refine(
+  (p) => !p.password || p.email,
+  "Para ter senha, o paciente precisa de um email."
+);
+
+/** Any of the fields; one that is absent stays as it was. */
+export const updatePatientSchema = patientFields.omit({ password: true }).partial();
 
 /** Patients are registered on their own screen, which asks for a phone number. */
 export const staffRoleSchema = z.enum(["ADMIN", "DENTIST", "RECEPTIONIST"], "Perfil inválido.");

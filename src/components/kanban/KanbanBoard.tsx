@@ -1,5 +1,6 @@
 "use client";
 
+import { addDays, clinicToday } from "@/lib/clinic-time";
 import { useState, useCallback, useEffect } from "react";
 import { useClinicNow } from "@/hooks/useClinicNow";
 import { getAppointmentDateTime } from "@/lib/time";
@@ -41,7 +42,8 @@ export function KanbanBoard({ dentists }: Props) {
   const [loading, setLoading] = useState(true);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [dentistFilter, setDentistFilter] = useState("");
-  const [dateFrom, setDateFrom] = useState("");
+  // Recent by default: the whole history only grows
+  const [dateFrom, setDateFrom] = useState(() => addDays(clinicToday(), -30));
   const [dateTo, setDateTo] = useState("");
   const [selected, setSelected] = useState<AppointmentWithRelations | null>(null);
 

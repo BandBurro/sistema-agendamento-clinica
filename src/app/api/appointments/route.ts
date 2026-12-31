@@ -1,3 +1,4 @@
+import { reportError } from "@/lib/report-error";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
@@ -120,7 +121,7 @@ export async function POST(req: NextRequest) {
     if (err instanceof BookingError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
     }
-    console.error("[appointments POST]", err);
+    reportError("appointments POST", err);
     return NextResponse.json({ error: "Erro interno do servidor." }, { status: 500 });
   }
 }
