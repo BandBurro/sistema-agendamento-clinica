@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { timeToDb } from "@/lib/clinic-time";
 import { requireAuth } from "@/lib/auth-helpers";
+import { canAccessAppointment } from "@/lib/appointment-access";
 import {
   sendAppointmentConfirmation,
   sendStatusUpdate,
@@ -18,7 +19,7 @@ export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const { error } = await requireAuth();
+  const { session, error } = await requireAuth();
   if (error) return error;
 
   const { id } = await params;
@@ -28,6 +29,9 @@ export async function GET(
   });
 
   if (!appointment) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!canAccessAppointment(session!.user, appointment)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
   return NextResponse.json(appointment);
 }
 
@@ -35,7 +39,8 @@ export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const { session, error } = await requireAuth();
+  // Patients request appointments but never edit them
+  const { session, error } = await requireAuth(["ADMIN", "RECEPTIONIST", "DENTIST"]);
   if (error) return error;
 
   const { id } = await params;
@@ -50,8 +55,16 @@ export async function PATCH(
     });
 
     if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    if (!canAccessAppointment(session!.user, existing)) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
 
     const role = session!.user.role;
+
+    // Only admins and receptionists reschedule
+    if (role === "DENTIST" && (date || startTime || endTime)) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
 
     // Validate status transition
     if (status && status !== existing.status) {
