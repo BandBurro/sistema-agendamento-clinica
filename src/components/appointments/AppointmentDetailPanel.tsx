@@ -7,6 +7,7 @@ import { ptBR } from "date-fns/locale";
 import { toast } from "sonner";
 import { utcDateToLocal, utcTimeToLocal } from "@/lib/time";
 import { DatePicker } from "@/components/ui/DatePicker";
+import { PatientRecord } from "@/components/ui/PatientRecord";
 import { StatusBadge, StatusIcon } from "@/components/ui/StatusBadge";
 import { nextStatuses } from "@/modules/appointments/next-statuses";
 import { STATUS_LABELS, STATUS_STYLES } from "@/types";
@@ -127,6 +128,7 @@ export function AppointmentDetailPanel({
             <p className="text-xs text-gray-400 mb-0.5">Paciente</p>
             <p className="text-sm font-semibold text-gray-900">{appointment.patient.user.name}</p>
             <p className="text-xs text-gray-400">{appointment.patient.user.email}</p>
+            <PatientRecord patientId={appointment.patient.id} name={appointment.patient.user.name} />
           </div>
 
           <div className="grid grid-cols-2 gap-2 pt-1">

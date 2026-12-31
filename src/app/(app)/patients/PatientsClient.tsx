@@ -5,6 +5,7 @@ import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { NewPatientModal } from "@/components/ui/NewPatientModal";
+import { PatientRecord } from "@/components/ui/PatientRecord";
 import type { AppointmentStatus, Role } from "@/generated/prisma/client";
 import { toast } from "sonner";
 import { errorMessage } from "@/lib/api-error";
@@ -113,20 +114,22 @@ export function PatientsClient({ role, initial }: Props) {
             {total !== 1 ? "s" : ""}
           </p>
         </div>
-        <button
-          onClick={() => setShowNewPatient(true)}
-          className="bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors flex items-center gap-1.5"
-        >
-          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2.5}
-              d="M12 4v16m8-8H4"
-            />
-          </svg>
-          Novo Paciente
-        </button>
+        {canEdit && (
+          <button
+            onClick={() => setShowNewPatient(true)}
+            className="bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors flex items-center gap-1.5"
+          >
+            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2.5}
+                d="M12 4v16m8-8H4"
+              />
+            </svg>
+            Novo Paciente
+          </button>
+        )}
       </div>
 
       {/* Barra de busca */}
@@ -210,6 +213,9 @@ export function PatientsClient({ role, initial }: Props) {
 
                       <td className="px-4 py-3">
                         <div className="flex flex-col items-start gap-1.5 sm:flex-row sm:gap-4 whitespace-nowrap">
+                          {role !== "RECEPTIONIST" && (
+                            <PatientRecord patientId={patient.id} name={patient.user.name} />
+                          )}
                           {canEdit && (
                             <button
                               onClick={() => setEditing(patient.id)}

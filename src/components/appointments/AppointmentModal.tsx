@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { utcDateToLocal, utcTimeToLocal } from "@/lib/time";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { PatientRecord } from "@/components/ui/PatientRecord";
 import { StatusBadge, StatusIcon } from "@/components/ui/StatusBadge";
 import { nextStatuses } from "@/modules/appointments/next-statuses";
 import { STATUS_LABELS, STATUS_STYLES } from "@/types";
@@ -131,6 +132,7 @@ export function AppointmentModal({
             <div className="bg-gray-50 rounded-xl p-3">
               <p className="text-gray-400 text-xs mb-1">Paciente</p>
               <p className="font-semibold text-gray-900">{appointment.patient.user.name}</p>
+              <PatientRecord patientId={appointment.patient.id} name={appointment.patient.user.name} />
             </div>
             <div className="bg-gray-50 rounded-xl p-3">
               <p className="text-gray-400 text-xs mb-1">Profissional</p>

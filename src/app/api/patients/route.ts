@@ -7,27 +7,27 @@ import { dateToDb } from "@/lib/clinic-time";
 import { toStoredPhone } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
 import { firstIssue, patientSchema } from "@/lib/validations/clinic";
-import { listPatients } from "@/modules/patients/list";
+import { listPatients, seesMedicalNotes, visibleTo } from "@/modules/patients/list";
 
 /**
  * One page of patients: `?q=` searches name, email and phone, `?page=` pages.
  * `?view=names` returns every id and name instead, for the booking form.
  */
 export async function GET(req: NextRequest) {
-  const { error } = await requireAuth(["ADMIN", "RECEPTIONIST", "DENTIST"]);
+  const { session, error } = await requireAuth(["ADMIN", "RECEPTIONIST", "DENTIST"]);
   if (error) return error;
 
   const params = req.nextUrl.searchParams;
   if (params.get("view") === "names") {
     const names = await prisma.patient.findMany({
-      where: { anonymizedAt: null },
+      where: visibleTo(session!.user),
       select: { id: true, user: { select: { name: true } } },
       orderBy: { user: { name: "asc" } },
     });
     return NextResponse.json(names);
   }
   const page = Math.max(1, Math.floor(Number(params.get("page"))) || 1);
-  return NextResponse.json(await listPatients(params.get("q") ?? "", page));
+  return NextResponse.json(await listPatients(session!.user, params.get("q") ?? "", page));
 }
 
 export async function POST(req: NextRequest) {
@@ -39,6 +39,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: firstIssue(parsed.error) }, { status: 400 });
   }
   const { name, email, password, phone, dateOfBirth, ...details } = parsed.data;
+  if (details.medicalNotes && !seesMedicalNotes(session!.user.role)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
 
   try {
     if (email && (await prisma.user.findUnique({ where: { email } }))) {

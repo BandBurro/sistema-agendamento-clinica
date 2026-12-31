@@ -47,7 +47,6 @@ export function NewPatientModal({ patientId, onClose, onCreated }: Props) {
     password: "",
     phone: "",
     dateOfBirth: "",
-    medicalNotes: "",
     cep: "",
     logradouro: "",
     numero: "",
@@ -313,18 +312,6 @@ export function NewPatientModal({ patientId, onClose, onCreated }: Props) {
               </div>
             </fieldset>
 
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                Observações médicas <span className="text-gray-400">(opcional)</span>
-              </label>
-              <textarea
-                value={form.medicalNotes}
-                onChange={(e) => setForm((f) => ({ ...f, medicalNotes: e.target.value }))}
-                rows={2}
-                placeholder="Alergias, condições relevantes..."
-                className="w-full px-3 py-2 border border-control rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
-              />
-            </div>
           </div>
 
           {error && (

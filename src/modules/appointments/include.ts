@@ -1,3 +1,9 @@
+import type { Role } from "@/generated/prisma/client";
+
+/** Patients do not get what staff wrote about their appointment. */
+export const forViewer = <T extends { notes: string | null }>(role: Role, appointment: T): T =>
+  role === "PATIENT" ? { ...appointment, notes: null } : appointment;
+
 /** What a screen needs about an appointment. Medical notes and addresses stay behind. */
 export const APPOINTMENT_INCLUDE = {
   patient: {

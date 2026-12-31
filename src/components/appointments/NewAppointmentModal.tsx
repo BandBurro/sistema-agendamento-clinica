@@ -195,11 +195,15 @@ export function NewAppointmentModal({ dentists, prefill, onClose, onCreated }: P
               Observações <span className="text-gray-400">(opcional)</span>
             </label>
             <textarea
+              aria-describedby="notes-hint"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               rows={2}
               className="w-full px-3 py-2 border border-control rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
             />
+            <p id="notes-hint" className="text-xs text-gray-500 mt-1">
+              Não aparece no portal do paciente, mas faz parte da cópia completa que ele pode pedir.
+            </p>
           </div>
 
           {error && (
