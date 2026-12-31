@@ -50,7 +50,9 @@ export function NewAppointmentModal({ dentists, prefill, onClose, onCreated }: P
     setStartTime(start);
     setServiceId(id);
     const service = services.find((s) => s.id === id);
-    if (service) setEndTime(fromMinutes(Math.min(toMinutes(start) + service.durationMinutes, 1439)));
+    // Without a service the end stays, unless the start went past it
+    if (!service && endTime > start) return;
+    setEndTime(fromMinutes(Math.min(toMinutes(start) + (service?.durationMinutes ?? 60), 1439)));
   }
 
   const TIME_SLOTS = Array.from({ length: 21 }, (_, i) => {
@@ -58,6 +60,8 @@ export function NewAppointmentModal({ dentists, prefill, onClose, onCreated }: P
     const min = i % 2 === 0 ? "00" : "30";
     return `${String(hour).padStart(2, "0")}:${min}`;
   });
+  // A time dragged on the calendar may fall between the listed ones
+  const starts = [...new Set([...TIME_SLOTS.slice(0, -1), startTime])].sort();
   const ends = [...new Set([...TIME_SLOTS, endTime])].filter((t) => t > startTime).sort();
 
   async function handleSubmit(e: React.FormEvent) {
@@ -168,7 +172,7 @@ export function NewAppointmentModal({ dentists, prefill, onClose, onCreated }: P
                 required
                 className="w-full px-3 py-2 border border-control rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
               >
-                {TIME_SLOTS.slice(0, -1).map((t) => <option key={t} value={t}>{t}</option>)}
+                {starts.map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
             </div>
             <div>
