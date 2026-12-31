@@ -1,38 +1,32 @@
-interface Entry {
-  count: number;
-  resetAt: number;
-}
-
-// Module-level store persists across requests within the same process.
-// In a multi-instance deployment, use Redis instead.
-const store = new Map<string, Entry>();
+import { prisma } from "@/lib/prisma";
 
 /**
- * Sliding-window rate limiter.
- * @param key      Unique key per subject (e.g. "register:1.2.3.4")
- * @param limit    Max allowed calls within the window
- * @param windowMs Window size in milliseconds
+ * Counts a call against a fixed window. Kept in the database, because each
+ * server instance has its own memory.
+ * @param key Unique key per subject (e.g. "register:1.2.3.4")
  */
-export function checkRateLimit(
+export async function checkRateLimit(
   key: string,
   limit: number,
-  windowMs: number,
-): { allowed: boolean; retryAfterSeconds?: number } {
-  const now = Date.now();
-  const entry = store.get(key);
+  windowMs: number
+): Promise<{ allowed: boolean; retryAfterSeconds?: number }> {
+  const now = new Date();
+  const resetAt = new Date(now.getTime() + windowMs);
+  const [entry] = await prisma.$queryRaw<{ count: number; resetAt: Date }[]>`
+    INSERT INTO "RateLimit" ("key", "count", "resetAt") VALUES (${key}, 1, ${resetAt})
+    ON CONFLICT ("key") DO UPDATE SET
+      "count" = CASE WHEN "RateLimit"."resetAt" <= ${now} THEN 1 ELSE "RateLimit"."count" + 1 END,
+      "resetAt" = CASE WHEN "RateLimit"."resetAt" <= ${now} THEN ${resetAt} ELSE "RateLimit"."resetAt" END
+    RETURNING "count", "resetAt"`;
 
-  if (!entry || now > entry.resetAt) {
-    store.set(key, { count: 1, resetAt: now + windowMs });
-    return { allowed: true };
-  }
-
-  if (entry.count >= limit) {
-    return {
-      allowed: false,
-      retryAfterSeconds: Math.ceil((entry.resetAt - now) / 1000),
-    };
-  }
-
-  entry.count++;
-  return { allowed: true };
+  if (entry.count <= limit) return { allowed: true };
+  return {
+    allowed: false,
+    retryAfterSeconds: Math.ceil((entry.resetAt.getTime() - now.getTime()) / 1000),
+  };
 }
+
+export const clientIp = (req: Request) =>
+  req.headers.get("x-forwarded-for")?.split(",")[0].trim() ??
+  req.headers.get("x-real-ip") ??
+  "unknown";

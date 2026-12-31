@@ -2,25 +2,27 @@ import { NextRequest, NextResponse } from "next/server";
 import { randomBytes } from "crypto";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkRateLimit, clientIp } from "@/lib/rate-limit";
 import { registerSchema } from "@/lib/validations/auth";
-import { sendVerificationEmail } from "@/services/email";
+import { canSendEmail, sendVerificationEmail } from "@/services/email";
 
 export async function POST(req: NextRequest) {
   try {
     // Rate-limit registrations per IP (5 per 15 minutes)
-    const ip =
-      req.headers.get("x-forwarded-for")?.split(",")[0].trim() ??
-      req.headers.get("x-real-ip") ??
-      "unknown";
-
-    const rl = checkRateLimit(`register:${ip}`, 5, 15 * 60 * 1000);
+    const rl = await checkRateLimit(`register:${clientIp(req)}`, 5, 15 * 60 * 1000);
     if (!rl.allowed) {
       return NextResponse.json(
         {
           error: `Muitas tentativas de cadastro. Tente novamente em ${rl.retryAfterSeconds} segundos.`,
         },
         { status: 429 },
+      );
+    }
+
+    if (!canSendEmail()) {
+      return NextResponse.json(
+        { error: "Cadastro online indisponível. Entre em contato com a clínica." },
+        { status: 503 },
       );
     }
 
@@ -70,7 +72,7 @@ export async function POST(req: NextRequest) {
     const cepDigits = cep ? cep.replace(/\D/g, "") : "";
     const blankToNull = (v: string | undefined) => (v && v.trim() ? v.trim() : null);
 
-    await prisma.user.create({
+    const user = await prisma.user.create({
       data: {
         name,
         email,
@@ -96,8 +98,18 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    // Send (mock) verification email
-    const { devLink } = await sendVerificationEmail(email, name, verifyToken);
+    let devLink: string | undefined;
+    try {
+      ({ devLink } = await sendVerificationEmail(email, name, verifyToken));
+    } catch (err) {
+      // Without the email the account could never be used, so let them try again
+      console.error("[register] verification email", err);
+      await prisma.user.delete({ where: { id: user.id } });
+      return NextResponse.json(
+        { error: "Não foi possível enviar o email de confirmação. Tente novamente." },
+        { status: 502 },
+      );
+    }
 
     return NextResponse.json(
       {

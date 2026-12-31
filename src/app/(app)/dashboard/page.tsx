@@ -1,11 +1,13 @@
 import { auth } from "@/auth";
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { DashboardClient } from "./DashboardClient";
 
 export default async function DashboardPage() {
   const session = await auth();
-  const role = session!.user.role;
-  const userId = session!.user.id;
+  if (!session?.user) redirect("/login");
+  const role = session.user.role;
+  const userId = session.user.id;
 
   let dentists: { id: string; user: { name: string } }[] = [];
   if (role === "ADMIN" || role === "RECEPTIONIST") {

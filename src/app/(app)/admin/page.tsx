@@ -4,7 +4,8 @@ import { AdminClient } from "./AdminClient";
 
 export default async function AdminPage() {
   const session = await auth();
-  if (session!.user.role !== "ADMIN") redirect("/dashboard");
+  if (!session?.user) redirect("/login");
+  if (session.user.role !== "ADMIN") redirect("/dashboard");
 
   return <AdminClient />;
 }

@@ -21,7 +21,10 @@ const APPOINTMENT_INCLUDE = {
 export async function GET(req: NextRequest) {
   const cronSecret = process.env.CRON_SECRET;
 
-  // Only enforce auth when CRON_SECRET is configured (skipped in local dev if unset)
+  if (!cronSecret && process.env.NODE_ENV === "production") {
+    console.error("[cron/reminders] CRON_SECRET is not set, no reminders sent");
+    return NextResponse.json({ error: "Not configured" }, { status: 503 });
+  }
   if (cronSecret) {
     const authHeader = req.headers.get("authorization");
     if (authHeader !== `Bearer ${cronSecret}`) {
