@@ -1,33 +1,45 @@
-import type { AppointmentWithRelations } from "@/types";
-import { STATUS_LABELS } from "@/types";
-import type { AppointmentStatus } from "@/generated/prisma/client";
-import { prisma } from "@/lib/prisma";
+/**
+ * WhatsApp messages to patients. A message is stored first, in the same
+ * transaction as the change it is about, then sent. One that fails is retried,
+ * and its row always says what really happened.
+ */
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import type { AppointmentStatus, Prisma } from "@/generated/prisma/client";
+import { addDays, clinicNow, dateToDb } from "@/lib/clinic-time";
+import { prisma } from "@/lib/prisma";
 import { utcDateToLocal, utcTimeToLocal } from "@/lib/time";
+import type { AppointmentWithRelations } from "@/types";
+import { STATUS_LABELS } from "@/types";
 
-const EVOLUTION_API_URL = process.env.EVOLUTION_API_URL;
-const EVOLUTION_API_KEY = process.env.EVOLUTION_API_KEY;
+type Tx = Prisma.TransactionClient;
 
-/** Sends a text and returns WhatsApp's message id, or null when not configured. */
+const MINUTE = 60_000;
+const SEND_TIMEOUT_MS = 15_000;
+/** While one worker sends a message, others leave it alone this long. */
+const LEASE_MS = 2 * MINUTE;
+const RETRY_AFTER_MS = [MINUTE, 5 * MINUTE, 30 * MINUTE, 120 * MINUTE];
+const MAX_ATTEMPTS = RETRY_AFTER_MS.length + 1;
+/** News about an appointment is not worth sending later than this. */
+const STATUS_EXPIRES_MS = 26 * 60 * MINUTE;
+
+/** The Evolution instance messages are sent from and received on. */
+export const evolutionInstance = () => process.env.EVOLUTION_INSTANCE || "clinica";
+
+export const isWhatsAppConfigured = () =>
+  Boolean(process.env.EVOLUTION_API_URL && process.env.EVOLUTION_API_KEY);
+
+/** Sends a text and returns WhatsApp's message id, if it gave one. */
 export async function sendWhatsApp(phone: string, message: string): Promise<string | null> {
-  if (!EVOLUTION_API_URL || !EVOLUTION_API_KEY) {
-    console.warn("[Notification] Evolution API not configured, skipping WhatsApp message.");
-    return null;
-  }
+  if (!isWhatsAppConfigured()) throw new Error("Evolution API is not configured");
 
-  const response = await fetch(`${EVOLUTION_API_URL}/message/sendText/clinica`, {
+  const instance = encodeURIComponent(evolutionInstance());
+  const response = await fetch(`${process.env.EVOLUTION_API_URL}/message/sendText/${instance}`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      apikey: EVOLUTION_API_KEY,
-    },
-    body: JSON.stringify({
-      number: phone,
-      text: message,
-    }),
+    headers: { "Content-Type": "application/json", apikey: process.env.EVOLUTION_API_KEY! },
+    body: JSON.stringify({ number: phone, text: message }),
+    signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
   });
-
   if (!response.ok) {
     throw new Error(`Evolution API error: ${response.status} ${await response.text()}`);
   }
@@ -35,100 +47,159 @@ export async function sendWhatsApp(phone: string, message: string): Promise<stri
   return sent?.key?.id ?? null;
 }
 
-async function logNotification(
-  appointmentId: string,
-  message: string,
-  success: boolean
+const formatDate = (date: Date) =>
+  format(utcDateToLocal(date), "EEEE, d 'de' MMMM", { locale: ptBR });
+const formatTime = (time: Date) => format(utcTimeToLocal(time), "HH:mm");
+
+function statusMessage(appointment: AppointmentWithRelations): string {
+  const { patient, dentist, status } = appointment;
+  if (status === "SCHEDULED") {
+    return (
+      `✅ *Consulta Confirmada!*\n\n` +
+      `Olá, ${patient.user.name}! Sua consulta foi agendada.\n\n` +
+      `📅 *Data:* ${formatDate(appointment.date)}\n` +
+      `🕐 *Horário:* ${formatTime(appointment.startTime)}\n` +
+      `👨‍⚕️ *Dentista:* ${dentist.user.name}\n` +
+      `🦷 *Especialidade:* ${dentist.specialty}\n\n` +
+      `_Caso precise remarcar, entre em contato conosco._`
+    );
+  }
+  return (
+    `📋 *Atualização do Agendamento*\n\n` +
+    `Olá, ${patient.user.name}!\n` +
+    `O status do seu agendamento foi atualizado para: *${STATUS_LABELS[status as AppointmentStatus]}*.\n\n` +
+    `_Clínica Dental_`
+  );
+}
+
+const reminderMessage = ({ patient, dentist, startTime }: AppointmentWithRelations) =>
+  `⏰ *Lembrete de Consulta*\n\n` +
+  `Olá, ${patient.user.name}! Sua consulta é amanhã.\n\n` +
+  `🕐 *Horário:* ${formatTime(startTime)}\n` +
+  `👨‍⚕️ *Dentista:* ${dentist.user.name}\n\n` +
+  `_Não se esqueça! Clínica Dental_`;
+
+/**
+ * Queues the news of an appointment that was just changed. Messages still
+ * waiting would now tell the patient something out of date, so they are dropped.
+ */
+export async function queueAppointmentNews(
+  tx: Tx,
+  appointment: AppointmentWithRelations,
+  { statusChanged }: { statusChanged: boolean }
 ): Promise<void> {
-  await prisma.notification.create({
+  const { count: dropped } = await tx.notification.updateMany({
+    where: { appointmentId: appointment.id, status: "PENDING" },
+    data: { status: "SKIPPED", lastError: "Replaced by a later change" },
+  });
+  if (!statusChanged && !dropped) return;
+  await tx.notification.create({
     data: {
-      appointmentId,
-      message,
-      status: success ? "SENT" : "FAILED",
+      appointmentId: appointment.id,
+      phone: appointment.patient.phone,
+      message: statusMessage(appointment),
+      expiresAt: new Date(Date.now() + STATUS_EXPIRES_MS),
     },
   });
 }
 
-function formatAppointmentDate(appointment: AppointmentWithRelations): string {
-  return format(utcDateToLocal(appointment.date), "EEEE, d 'de' MMMM", { locale: ptBR });
+/** Queues tomorrow's reminders. Safe to repeat: each appointment gets one per day. */
+export async function queueReminders(now = new Date()): Promise<{ date: string; queued: number }> {
+  const today = clinicNow(now).date;
+  const date = addDays(today, 1);
+  const appointments = await prisma.appointment.findMany({
+    where: { status: "SCHEDULED", date: dateToDb(date) },
+    include: {
+      patient: { include: { user: { select: { id: true, name: true, email: true } } } },
+      dentist: { include: { user: { select: { id: true, name: true, email: true } } } },
+    },
+  });
+  // "Amanhã" stops being true at the clinic's midnight (UTC-3)
+  const expiresAt = new Date(`${date}T03:00:00Z`);
+  const { count } = await prisma.notification.createMany({
+    data: appointments.map((a) => ({
+      appointmentId: a.id,
+      phone: a.patient.phone,
+      message: reminderMessage(a as unknown as AppointmentWithRelations),
+      dedupeKey: `reminder:${a.id}:${date}`,
+      expiresAt,
+    })),
+    skipDuplicates: true,
+  });
+  return { date, queued: count };
 }
 
-function formatTime(time: Date): string {
-  return format(utcTimeToLocal(time), "HH:mm");
+export interface DeliveryReport {
+  sent: number;
+  /** Failed for now; will be tried again. */
+  retrying: number;
+  failed: number;
+  skipped: number;
 }
 
-export async function sendAppointmentConfirmation(
-  appointment: AppointmentWithRelations
-): Promise<void> {
-  const { patient, dentist } = appointment;
-  const dateStr = formatAppointmentDate(appointment);
-  const timeStr = formatTime(appointment.startTime);
+/** Sends every message that is due, oldest first. Safe to call concurrently. */
+export async function deliverNotifications({
+  now = () => new Date(),
+  budgetMs = 45_000,
+}: { now?: () => Date; budgetMs?: number } = {}): Promise<DeliveryReport> {
+  const report: DeliveryReport = { sent: 0, retrying: 0, failed: 0, skipped: 0 };
+  const stopAt = Date.now() + budgetMs;
 
-  const message =
-    `✅ *Consulta Confirmada!*\n\n` +
-    `Olá, ${patient.user.name}! Sua consulta foi agendada.\n\n` +
-    `📅 *Data:* ${dateStr}\n` +
-    `🕐 *Horário:* ${timeStr}\n` +
-    `👨‍⚕️ *Dentista:* ${dentist.user.name}\n` +
-    `🦷 *Especialidade:* ${dentist.specialty}\n\n` +
-    `_Caso precise remarcar, entre em contato conosco._`;
+  while (Date.now() < stopAt) {
+    const next = await claimNext(now());
+    if (!next) break;
 
-  let success = false;
-  try {
-    await sendWhatsApp(patient.phone, message);
-    success = true;
-    console.log(`[Notification] Confirmation sent to ${patient.phone}`);
-  } catch (err) {
-    console.error("[Notification] Failed to send confirmation:", err);
-  } finally {
-    await logNotification(appointment.id, message, success);
+    if (!next.phone || (next.expiresAt && next.expiresAt <= now()) || !isWhatsAppConfigured()) {
+      const reason = !next.phone
+        ? "No phone number"
+        : isWhatsAppConfigured()
+          ? "Too late to be useful"
+          : "WhatsApp is not configured";
+      await prisma.notification.update({
+        where: { id: next.id },
+        data: { status: "SKIPPED", lastError: next.lastError ?? reason },
+      });
+      report.skipped++;
+      continue;
+    }
+
+    try {
+      await sendWhatsApp(next.phone, next.message);
+    } catch (err) {
+      const giveUp = next.attempts >= MAX_ATTEMPTS;
+      console.error(`[notification] ${next.id} attempt ${next.attempts} failed:`, err);
+      await prisma.notification.updateMany({
+        where: { id: next.id, status: "PENDING" },
+        data: {
+          status: giveUp ? "FAILED" : "PENDING",
+          lastError: String(err).slice(0, 500),
+          ...(!giveUp && {
+            nextAttemptAt: new Date(now().getTime() + RETRY_AFTER_MS[next.attempts - 1]),
+          }),
+        },
+      });
+      report[giveUp ? "failed" : "retrying"]++;
+      continue;
+    }
+    await prisma.notification.update({
+      where: { id: next.id },
+      data: { status: "SENT", sentAt: now(), lastError: null },
+    });
+    report.sent++;
   }
+  return report;
 }
 
-export async function sendStatusUpdate(
-  appointment: AppointmentWithRelations,
-  newStatus: AppointmentStatus
-): Promise<void> {
-  const { patient } = appointment;
-  const statusLabel = STATUS_LABELS[newStatus];
-
-  const message =
-    `📋 *Atualização do Agendamento*\n\n` +
-    `Olá, ${patient.user.name}!\n` +
-    `O status do seu agendamento foi atualizado para: *${statusLabel}*.\n\n` +
-    `_Clínica Dental_`;
-
-  let success = false;
-  try {
-    await sendWhatsApp(patient.phone, message);
-    success = true;
-    console.log(`[Notification] Status update sent to ${patient.phone}: ${newStatus}`);
-  } catch (err) {
-    console.error("[Notification] Failed to send status update:", err);
-  } finally {
-    await logNotification(appointment.id, message, success);
-  }
-}
-
-export async function sendReminder(appointment: AppointmentWithRelations): Promise<void> {
-  const { patient, dentist } = appointment;
-  const timeStr = formatTime(appointment.startTime);
-
-  const message =
-    `⏰ *Lembrete de Consulta*\n\n` +
-    `Olá, ${patient.user.name}! Sua consulta é amanhã.\n\n` +
-    `🕐 *Horário:* ${timeStr}\n` +
-    `👨‍⚕️ *Dentista:* ${dentist.user.name}\n\n` +
-    `_Não se esqueça! Clínica Dental_`;
-
-  let success = false;
-  try {
-    await sendWhatsApp(patient.phone, message);
-    success = true;
-    console.log(`[Notification] Reminder sent to ${patient.phone}`);
-  } catch (err) {
-    console.error("[Notification] Failed to send reminder:", err);
-  } finally {
-    await logNotification(appointment.id, message, success);
-  }
+/** Takes the oldest due message for this worker alone. */
+async function claimNext(now: Date) {
+  const [claimed] = await prisma.$queryRaw<{ id: string }[]>`
+    UPDATE "Notification"
+    SET "attempts" = "attempts" + 1, "nextAttemptAt" = ${new Date(now.getTime() + LEASE_MS)}
+    WHERE "id" = (
+      SELECT "id" FROM "Notification"
+      WHERE "status" = 'PENDING' AND "nextAttemptAt" <= ${now}
+      ORDER BY "nextAttemptAt" LIMIT 1 FOR UPDATE SKIP LOCKED
+    )
+    RETURNING "id"`;
+  return claimed ? prisma.notification.findUnique({ where: { id: claimed.id } }) : null;
 }

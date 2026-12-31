@@ -7,6 +7,8 @@ const config: Config = {
   coverageProvider: "v8",
   testEnvironment: "jsdom",
   setupFilesAfterEnv: ["<rootDir>/jest.setup.ts"],
+  // The database tests share one database
+  maxWorkers: 1,
   moduleNameMapper: {
     // Jest runs CommonJS; Prisma ships the same files as .js
     "^(@prisma/client/runtime/.+)\\.mjs$": "$1.js",

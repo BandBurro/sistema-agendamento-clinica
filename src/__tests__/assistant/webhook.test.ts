@@ -7,7 +7,7 @@ jest.mock("@/modules/assistant", () => ({
   receiveMessage: jest.fn(async () => "c1"),
   processConversation: jest.fn(),
 }));
-jest.mock("@/services/notification", () => ({ sendWhatsApp: jest.fn() }));
+jest.mock("@/lib/prisma", () => ({ prisma: {} }));
 
 import { POST } from "@/app/api/webhooks/whatsapp/route";
 import { receiveMessage } from "@/modules/assistant";

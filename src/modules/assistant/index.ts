@@ -70,6 +70,23 @@ export async function receiveMessage(inbound: Inbound, now = new Date()): Promis
   return count ? conversation.id : null;
 }
 
+/** Conversations from the last hours still waiting for a reply nobody is writing. */
+export async function unfinishedConversations(now: Date): Promise<string[]> {
+  const waiting = await prisma.assistantMessage.findMany({
+    where: {
+      handledAt: null,
+      createdAt: {
+        gt: new Date(now.getTime() - HANDOFF_MS),
+        lt: new Date(now.getTime() - LOCK_MS),
+      },
+    },
+    distinct: ["conversationId"],
+    select: { conversationId: true },
+    take: 10,
+  });
+  return waiting.map((m) => m.conversationId);
+}
+
 /** Answers everything waiting in a conversation. Safe to call concurrently. */
 export async function processConversation(
   conversationId: string,

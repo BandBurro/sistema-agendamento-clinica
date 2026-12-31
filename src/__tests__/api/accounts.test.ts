@@ -94,7 +94,7 @@ const form = () => ({
   });
 
   it("answers the same for an unknown email", async () => {
-    const res = await askLink("ninguem@test.local");
+    const res = await askLink(`${randomUUID()}@test.local`);
     expect([res.status, await res.json()]).toEqual([200, { ok: true }]);
     expect(resetMail).not.toHaveBeenCalled();
   });
