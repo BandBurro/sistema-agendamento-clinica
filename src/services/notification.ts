@@ -72,12 +72,26 @@ function statusMessage(appointment: AppointmentWithRelations): string {
   );
 }
 
-const reminderMessage = ({ patient, dentist, startTime }: AppointmentWithRelations) =>
+const reminderMessage = (
+  { patient, dentist, startTime }: AppointmentWithRelations,
+  askAttendance: boolean
+) =>
   `⏰ *Lembrete de Consulta*\n\n` +
   `Olá, ${patient.user.name}! Sua consulta é amanhã.\n\n` +
   `🕐 *Horário:* ${formatTime(startTime)}\n` +
   `👨‍⚕️ *Dentista:* ${dentist.user.name}\n\n` +
-  `_Não se esqueça! Clínica Dental_`;
+  (askAttendance
+    ? `Você vem? Responda *SIM* para confirmar, ou escreva para remarcar ou cancelar.`
+    : `_Não se esqueça! Clínica Dental_`);
+
+/** Drops messages that a change just made out of date. Returns how many. */
+export async function dropWaitingNews(tx: Tx, appointmentId: string): Promise<number> {
+  const { count } = await tx.notification.updateMany({
+    where: { appointmentId, status: "PENDING" },
+    data: { status: "SKIPPED", lastError: "Replaced by a later change" },
+  });
+  return count;
+}
 
 /**
  * Queues the news of an appointment that was just changed. Messages still
@@ -88,10 +102,7 @@ export async function queueAppointmentNews(
   appointment: AppointmentWithRelations,
   { statusChanged }: { statusChanged: boolean }
 ): Promise<void> {
-  const { count: dropped } = await tx.notification.updateMany({
-    where: { appointmentId: appointment.id, status: "PENDING" },
-    data: { status: "SKIPPED", lastError: "Replaced by a later change" },
-  });
+  const dropped = await dropWaitingNews(tx, appointment.id);
   if (!statusChanged && !dropped) return;
   await tx.notification.create({
     data: {
@@ -103,8 +114,14 @@ export async function queueAppointmentNews(
   });
 }
 
-/** Queues tomorrow's reminders. Safe to repeat: each appointment gets one per day. */
-export async function queueReminders(now = new Date()): Promise<{ date: string; queued: number }> {
+/**
+ * Queues tomorrow's reminders. Safe to repeat: each appointment gets one per
+ * day. `askAttendance` only where the assistant is there to read the answer.
+ */
+export async function queueReminders(
+  now = new Date(),
+  { askAttendance = false } = {}
+): Promise<{ date: string; queued: number }> {
   const today = clinicNow(now).date;
   const date = addDays(today, 1);
   const appointments = await prisma.appointment.findMany({
@@ -120,7 +137,7 @@ export async function queueReminders(now = new Date()): Promise<{ date: string; 
     data: appointments.map((a) => ({
       appointmentId: a.id,
       phone: a.patient.phone,
-      message: reminderMessage(a as unknown as AppointmentWithRelations),
+      message: reminderMessage(a as unknown as AppointmentWithRelations, askAttendance),
       dedupeKey: `reminder:${a.id}:${date}`,
       expiresAt,
     })),

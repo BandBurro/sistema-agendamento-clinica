@@ -127,6 +127,15 @@ const sentTexts = () => whatsapp.mock.calls.map(([, init]) => JSON.parse(init.bo
     expect(await rows(a)).toHaveLength(1);
   });
 
+  it("asks for an answer only where the assistant can read it", async () => {
+    const a = await appointment();
+    await queueReminders(now);
+    expect((await rows(a))[0].message).not.toContain("SIM");
+    const b = await appointment();
+    await queueReminders(now, { askAttendance: true });
+    expect((await rows(b))[0].message).toContain("Responda *SIM*");
+  });
+
   it("means the clinic's tomorrow, not the server's", async () => {
     await appointment();
     // 22:00 on the 10th in São Paulo is already the 11th in UTC

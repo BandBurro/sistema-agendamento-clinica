@@ -1,9 +1,5 @@
 # WhatsApp assistant: design
 
-Status: design only. The one piece of code that exists is the scheduling contract,
-[`src/modules/assistant/contract.ts`](../src/modules/assistant/contract.ts). Nothing here is wired
-into the app, and no database table has been added.
-
 This document extends the architecture kickoff. Where the two disagree, the section
 "Changes to the kickoff rules" says which one wins.
 
@@ -21,12 +17,14 @@ search, booking, reply. Where the code differs from the design below, the code w
 - **One clinic, one WhatsApp number.** The route is `/api/webhooks/whatsapp`, settings
   are environment variables (see `.env.example`), and the only new tables are
   `AssistantConversation` and `AssistantMessage`.
-- **Cancelling, rescheduling and new patients go to staff**, who are alerted on
-  `ASSISTANT_STAFF_PHONE`. The assistant then stays silent there for 12 hours.
+- **Patients look after their own appointments:** cancel, reschedule, register a new number
+  and confirm attendance after the reminder. Cancelling and rescheduling need a yes to a
+  summary, like booking, and staff get a note on `ASSISTANT_STAFF_PHONE`. Set
+  `ASSISTANT_CHANGE_NOTICE_HOURS` to stop changes shortly before the appointment.
+- **Handoff to staff** covers everything else, including appointments with a special
+  length. The assistant then stays silent there for 12 hours.
 - **National holidays are closed.** Add others in `ASSISTANT_CLOSED_DATES`.
-- **Not built:** appointment events and reminders, attendance confirmation, a staff
-  inbox, a job that retries a turn cut off mid-way (it resumes on the patient's next
-  message), and package B's connector.
+- **Not built:** appointment events, a staff inbox, and package B's connector.
 
 ## What is being built
 

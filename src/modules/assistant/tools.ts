@@ -4,22 +4,29 @@
  * conversation issued, never real ids.
  */
 import { z } from "zod";
-import { weekdayOf } from "@/lib/clinic-time";
+import { addDays, toMinutes, weekdayOf } from "@/lib/clinic-time";
 import {
   SchedulingError,
   type Appointment,
   type Patient,
   type Professional,
+  type SchedulingErrorCode,
   type SchedulingInfo,
   type SchedulingPort,
   type Slot,
 } from "./contract";
 import type { ToolDefinition } from "./llm";
 
-export interface PendingBooking {
+/** Something the patient was asked to agree to. */
+export interface Proposal {
   id: string;
+  /** Absent in conversations stored before there was more than booking. */
+  kind?: "book" | "reschedule" | "cancel";
+  /** The new time, or the time being cancelled. */
   slot: Slot;
   professionalName: string;
+  /** What is being changed; absent for a new booking. */
+  appointmentId?: string;
   note?: string;
   /** Turn in which it was proposed. It can only be confirmed in a later one. */
   turn: number;
@@ -29,6 +36,9 @@ export interface ToolContext {
   port: SchedulingPort;
   info: SchedulingInfo;
   turn: number;
+  /** The number writing, "+5511987654321". */
+  phone: string;
+  today: string;
   newId: () => string;
   // Conversation state the tools read and change
   patient: Patient | null;
@@ -36,9 +46,13 @@ export interface ToolContext {
   professionals: Record<string, Professional>;
   slots: Record<string, Slot>;
   slotCount: number;
-  pending: PendingBooking | null;
+  appointments: Record<string, Appointment>;
+  pending: Proposal | null;
   // What happened during this turn
+  /** The appointment booked, moved or cancelled, as it is now. */
   booked: Appointment | null;
+  /** For staff to know, when no one needs to act. */
+  notice: string | null;
   handoff: string | null;
 }
 
@@ -67,7 +81,9 @@ function requirePatient(ctx: ToolContext): Patient {
   throw new ToolError(
     Object.keys(ctx.candidates).length
       ? "Primeiro descubra para qual paciente é e chame select_patient."
-      : "Este número não tem cadastro. Não é possível agendar por aqui: use handoff_to_human."
+      : ctx.info.capabilities.registerPatient
+        ? "Este número não tem cadastro. Peça nome completo e data de nascimento e chame register_patient."
+        : "Este número não tem cadastro. Não é possível agendar por aqui: use handoff_to_human."
   );
 }
 
@@ -79,6 +95,74 @@ async function loadProfessionals(ctx: ToolContext) {
   }
   return ctx.professionals;
 }
+
+/** Shows an appointment to the model under a handle it can use to change it. */
+export function issueAppointment(ctx: ToolContext, a: Appointment) {
+  const known = Object.entries(ctx.appointments).find(([, other]) => other.id === a.id)?.[0];
+  const handle = known ?? `A${Object.keys(ctx.appointments).length + 1}`;
+  ctx.appointments[handle] = a;
+  return {
+    appointment: handle,
+    date: a.date,
+    weekday: weekdayPt(a.date),
+    start: a.start,
+    professional: a.professional.name,
+    status: STATUS_PT[a.status],
+    attendance_confirmed: a.attendanceConfirmed,
+  };
+}
+
+const STATUS_PT: Record<Appointment["status"], string> = {
+  pending: "aguardando aprovação da clínica",
+  confirmed: "confirmada",
+  in_progress: "em atendimento",
+  completed: "realizada",
+  cancelled: "cancelada",
+};
+
+/** One of this patient's appointments, as the scheduling system has it now. */
+async function loadAppointment(ctx: ToolContext, handle: string): Promise<Appointment> {
+  const patient = requirePatient(ctx);
+  const known = ctx.appointments[handle];
+  const current =
+    known &&
+    (
+      await ctx.port.listAppointments({
+        patientId: patient.id,
+        statuses: ["pending", "confirmed"],
+        limit: 50,
+      })
+    ).find((a) => a.id === known.id);
+  if (!current)
+    throw new ToolError("Consulta desconhecida ou já encerrada. Use list_my_appointments.");
+  return current;
+}
+
+async function assertNoOwnClash(ctx: ToolContext, slot: Slot, exceptId?: string) {
+  const mine = await ctx.port.listAppointments({
+    patientId: requirePatient(ctx).id,
+    statuses: ["pending", "confirmed"],
+    limit: 50,
+  });
+  const clash = mine.find(
+    (a) => a.id !== exceptId && a.date === slot.date && a.start < slot.end && slot.start < a.end
+  );
+  if (clash) {
+    throw new ToolError(
+      `O paciente já tem consulta nesse horário: ${describeSlot(clash, clash.professional.name)}. Avise e ofereça outro horário.`
+    );
+  }
+}
+
+function loadSlot(ctx: ToolContext, handle: string) {
+  const slot = ctx.slots[handle];
+  if (!slot) throw new ToolError("Horário desconhecido. Use find_slots.");
+  return { slot, professionalName: ctx.professionals[handleOf(ctx, slot.professionalId)!].name };
+}
+
+const minutesOf = (a: { start: string; end: string }) => toMinutes(a.end) - toMinutes(a.start);
+
+const PROPOSED = "Mostre este resumo e pergunte se pode confirmar.";
 
 const handleOf = (ctx: ToolContext, id: string) =>
   Object.entries(ctx.professionals).find(([, p]) => p.id === id)?.[0];
@@ -92,6 +176,29 @@ interface Tool<T extends z.ZodType> {
 const tool = <T extends z.ZodType>(t: Tool<T>) => t;
 
 const SLOTS_SHOWN = 50;
+
+/** Why the scheduling system refused, and what to do about it. */
+const NOT_DONE: Partial<Record<SchedulingErrorCode, string>> = {
+  CONFLICT:
+    "o horário acabou de ser ocupado. Busque alternativas com find_slots e ofereça. Uma consulta que seria remarcada continua no horário antigo.",
+  INVALID:
+    "o paciente já tem outra consulta nesse mesmo horário. Veja list_my_appointments e ofereça outro horário.",
+  FORBIDDEN:
+    "a clínica não permite isso por aqui (limite de consultas futuras ou prazo para mudar). Use handoff_to_human.",
+  NOT_FOUND: "a consulta não foi encontrada. Veja list_my_appointments.",
+};
+
+function carryOut(ctx: ToolContext, patientId: string, proposal: Proposal): Promise<Appointment> {
+  const { slot, note, appointmentId } = proposal;
+  const idempotencyKey = `assistant:${proposal.id}`;
+  if (appointmentId && proposal.kind === "cancel") {
+    return ctx.port.cancel({ appointmentId, patientId, reason: note, idempotencyKey });
+  }
+  if (appointmentId) {
+    return ctx.port.reschedule({ appointmentId, patientId, ...slot, idempotencyKey });
+  }
+  return ctx.port.book({ patientId, ...slot, note, idempotencyKey });
+}
 
 export const TOOLS = {
   list_professionals: tool({
@@ -156,21 +263,62 @@ export const TOOLS = {
   }),
 
   list_my_appointments: tool({
-    description: "Lista as próximas consultas do paciente desta conversa.",
-    input: z.object({}),
-    run: async (ctx) => {
-      const patient = requirePatient(ctx);
+    description:
+      "Lista as próximas consultas do paciente desta conversa, ou as últimas já passadas.",
+    input: z.object({
+      past: z.boolean().optional().describe("true para ver as consultas passadas"),
+    }),
+    run: async (ctx, input) => {
+      const patientId = requirePatient(ctx).id;
+      if (input.past) {
+        const past = await ctx.port.listAppointments({
+          patientId,
+          from: addDays(ctx.today, -365),
+          statuses: ["completed", "cancelled"],
+          limit: 50,
+        });
+        return past.slice(-5).map((a) => issueAppointment(ctx, a));
+      }
       const appointments = await ctx.port.listAppointments({
-        patientId: patient.id,
+        patientId,
         statuses: ["pending", "confirmed", "in_progress"],
+        limit: 50,
       });
-      return appointments.map((a) => ({
-        date: a.date,
-        weekday: weekdayPt(a.date),
-        start: a.start,
-        professional: a.professional.name,
-        status: a.status === "pending" ? "aguardando aprovação da clínica" : "confirmada",
-      }));
+      return appointments.map((a) => issueAppointment(ctx, a));
+    },
+  }),
+
+  register_patient: tool({
+    description:
+      "Cadastra quem está escrevendo de um número sem cadastro. Só chame com o nome completo e a data de nascimento que a própria pessoa informou nesta conversa.",
+    input: z.object({
+      full_name: z.string().describe("Nome e sobrenome"),
+      date_of_birth: z.string().describe("Data de nascimento, AAAA-MM-DD"),
+    }),
+    run: async (ctx, input) => {
+      if (ctx.patient || Object.keys(ctx.candidates).length) {
+        throw new ToolError("Este número já tem cadastro.");
+      }
+      if (input.full_name.trim().split(/\s+/).length < 2) {
+        throw new ToolError("Peça também o sobrenome.");
+      }
+      try {
+        ctx.patient = await ctx.port.registerPatient({
+          name: input.full_name,
+          phone: ctx.phone,
+          dateOfBirth: input.date_of_birth,
+          idempotencyKey: `assistant:register:${ctx.phone}`,
+        });
+      } catch (err) {
+        if (err instanceof SchedulingError && err.code === "INVALID") {
+          throw new ToolError("Nome ou data de nascimento inválidos. Confira com a pessoa.");
+        }
+        throw err;
+      }
+      return {
+        ok: true,
+        next: "Continue o atendimento. Não é preciso perguntar os dados de novo.",
+      };
     },
   }),
 
@@ -198,94 +346,141 @@ export const TOOLS = {
         .describe("Motivo da consulta em poucas palavras, como o paciente relatou"),
     }),
     run: async (ctx, input) => {
-      const patient = requirePatient(ctx);
-      const slot = ctx.slots[input.slot];
-      if (!slot) throw new ToolError("Horário desconhecido. Use find_slots.");
-      const clash = (
-        await ctx.port.listAppointments({
-          patientId: patient.id,
-          statuses: ["pending", "confirmed"],
-        })
-      ).find((a) => a.date === slot.date && a.start < slot.end && slot.start < a.end);
-      if (clash) {
-        throw new ToolError(
-          `O paciente já tem consulta nesse horário: ${describeSlot(clash, clash.professional.name)}. Avise e ofereça outro horário.`
-        );
-      }
-      const professionalName = ctx.professionals[handleOf(ctx, slot.professionalId)!].name;
+      requirePatient(ctx);
+      const chosen = loadSlot(ctx, input.slot);
+      await assertNoOwnClash(ctx, chosen.slot);
       ctx.pending = {
         id: ctx.newId(),
-        slot,
-        professionalName,
+        kind: "book",
+        ...chosen,
         note: input.reason?.slice(0, 300),
         turn: ctx.turn,
       };
+      return { summary: describeSlot(chosen.slot, chosen.professionalName), next: PROPOSED };
+    },
+  }),
+
+  propose_reschedule: tool({
+    description:
+      "Prepara a mudança de uma consulta para outro horário. Ainda NÃO muda. Mostre o horário atual e o novo, e peça a confirmação.",
+    input: z.object({
+      appointment: z.string().describe("Código da consulta (ex.: A1)"),
+      slot: z.string().describe("Código do novo horário vindo de find_slots (ex.: S3)"),
+    }),
+    run: async (ctx, input) => {
+      const appointment = await loadAppointment(ctx, input.appointment);
+      const chosen = loadSlot(ctx, input.slot);
+      if (minutesOf(chosen.slot) !== minutesOf(appointment)) {
+        throw new ToolError(
+          "Esta consulta tem duração especial e só a equipe pode remarcar. Use handoff_to_human."
+        );
+      }
+      await assertNoOwnClash(ctx, chosen.slot, appointment.id);
+      ctx.pending = {
+        id: ctx.newId(),
+        kind: "reschedule",
+        ...chosen,
+        appointmentId: appointment.id,
+        turn: ctx.turn,
+      };
       return {
-        summary: describeSlot(slot, professionalName),
-        next: "Mostre este resumo e pergunte se pode confirmar.",
+        from: describeSlot(appointment, appointment.professional.name),
+        to: describeSlot(chosen.slot, chosen.professionalName),
+        next: PROPOSED,
       };
     },
   }),
 
-  confirm_booking: tool({
+  propose_cancellation: tool({
     description:
-      "Efetiva a proposta pendente. Só chame quando a última mensagem do paciente concordar claramente com o resumo já mostrado.",
+      "Prepara o cancelamento de uma consulta. Ainda NÃO cancela. Mostre qual consulta é e peça a confirmação.",
+    input: z.object({
+      appointment: z.string().describe("Código da consulta (ex.: A1)"),
+      reason: z.string().optional().describe("Motivo, se a pessoa disse"),
+    }),
+    run: async (ctx, input) => {
+      const a = await loadAppointment(ctx, input.appointment);
+      const { date, start, end, professional } = a;
+      ctx.pending = {
+        id: ctx.newId(),
+        kind: "cancel",
+        slot: { professionalId: professional.id, date, start, end },
+        professionalName: professional.name,
+        appointmentId: a.id,
+        note: input.reason?.slice(0, 300),
+        turn: ctx.turn,
+      };
+      return { cancelling: describeSlot(a, professional.name), next: PROPOSED };
+    },
+  }),
+
+  confirm_proposal: tool({
+    description:
+      "Efetiva a proposta pendente: agenda, remarca ou cancela. Só chame quando a última mensagem do paciente concordar claramente com o resumo já mostrado.",
     input: z.object({}),
     run: async (ctx) => {
       const patient = requirePatient(ctx);
       const { pending } = ctx;
-      if (!pending) throw new ToolError("Não há proposta pendente. Use propose_booking.");
+      if (!pending) throw new ToolError("Não há proposta pendente. Prepare uma primeiro.");
       if (pending.turn >= ctx.turn) {
         throw new ToolError(
           "O paciente ainda não viu este resumo. Mostre-o e espere a resposta antes de confirmar."
         );
       }
+      let appointment: Appointment;
       try {
-        const appointment = await ctx.port.book({
-          patientId: patient.id,
-          professionalId: pending.slot.professionalId,
-          date: pending.slot.date,
-          start: pending.slot.start,
-          end: pending.slot.end,
-          note: pending.note,
-          idempotencyKey: `assistant:${pending.id}`,
-        });
-        ctx.pending = null;
-        ctx.booked = appointment;
-        return {
-          booked: describeSlot(appointment, appointment.professional.name),
-          status:
-            appointment.status === "confirmed"
-              ? "Consulta confirmada na agenda."
-              : "Solicitação registrada. A clínica ainda vai aprovar: NÃO diga que está confirmada.",
-        };
+        appointment = await carryOut(ctx, patient.id, pending);
       } catch (err) {
-        if (err instanceof SchedulingError && err.code === "CONFLICT") {
-          ctx.pending = null;
-          throw new ToolError(
-            "NÃO foi agendado: o horário acabou de ser ocupado. Busque alternativas com find_slots e ofereça."
-          );
-        }
-        if (err instanceof SchedulingError && err.code === "INVALID") {
-          ctx.pending = null;
-          throw new ToolError(
-            "NÃO foi agendado: o paciente já tem outra consulta nesse mesmo horário. Veja list_my_appointments e ofereça outro horário."
-          );
-        }
+        const problem = err instanceof SchedulingError ? NOT_DONE[err.code] : undefined;
+        if (!problem) throw err;
+        ctx.pending = null;
+        throw new ToolError(`NÃO foi feito: ${problem}`);
+      }
+      ctx.pending = null;
+      ctx.booked = appointment;
+      const summary = describeSlot(appointment, appointment.professional.name);
+      if (pending.kind === "cancel") {
+        ctx.notice = `${patient.name} cancelou pelo WhatsApp: ${summary}.`;
+        return { cancelled: summary };
+      }
+      if (pending.kind === "reschedule") {
+        ctx.notice = `${patient.name} remarcou pelo WhatsApp para ${summary}.`;
+      }
+      return {
+        booked: summary,
+        status:
+          appointment.status === "confirmed"
+            ? "Consulta confirmada na agenda."
+            : "Solicitação registrada. A clínica ainda vai aprovar: NÃO diga que está confirmada.",
+      };
+    },
+  }),
+
+  confirm_attendance: tool({
+    description:
+      "Registra que o paciente vai comparecer a uma consulta. Use quando ele responder ao lembrete dizendo que vem.",
+    input: z.object({ appointment: z.string().describe("Código da consulta (ex.: A1)") }),
+    run: async (ctx, input) => {
+      const appointment = await loadAppointment(ctx, input.appointment);
+      try {
+        await ctx.port.confirmAttendance({
+          appointmentId: appointment.id,
+          patientId: requirePatient(ctx).id,
+          idempotencyKey: `assistant:attendance:${appointment.id}`,
+        });
+      } catch (err) {
         if (err instanceof SchedulingError && err.code === "FORBIDDEN") {
-          ctx.pending = null;
-          throw new ToolError(
-            "NÃO foi agendado: o paciente já marcou por aqui o máximo de consultas futuras. Use handoff_to_human."
-          );
+          throw new ToolError("Esta consulta ainda aguarda a aprovação da clínica.");
         }
         throw err;
       }
+      return { attending: describeSlot(appointment, appointment.professional.name) };
     },
   }),
 
   handoff_to_human: tool({
     description:
-      "Passa a conversa para a equipe da clínica. Use para remarcar ou cancelar, número sem cadastro, urgência, dúvida clínica, valores e convênios, reclamação, ou se a pessoa pedir um atendente. Depois de chamar, avise que a equipe vai continuar por aqui.",
+      "Passa a conversa para a equipe da clínica. Use para o que as outras ferramentas não resolvem, urgência, dúvida clínica, valores e convênios, reclamação, ou se a pessoa pedir um atendente. Depois de chamar, avise que a equipe vai continuar por aqui.",
     input: z.object({ reason: z.string().describe("Resumo para a equipe, em uma frase") }),
     run: async (ctx, input) => {
       ctx.handoff = input.reason;
@@ -303,13 +498,31 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = Object.entries(TOOLS).map(([na
   return { name, description: t.description, parameters };
 });
 
+/** Tools that only exist where the scheduling system can do it. */
+const NEEDS: Partial<
+  Record<string, "reschedule" | "cancel" | "confirmAttendance" | "registerPatient">
+> = {
+  propose_reschedule: "reschedule",
+  propose_cancellation: "cancel",
+  confirm_attendance: "confirmAttendance",
+  register_patient: "registerPatient",
+};
+const isAvailable = (info: SchedulingInfo, name: string) => {
+  const needed = NEEDS[name];
+  return !needed || info.capabilities[needed];
+};
+
+export const toolsFor = (info: SchedulingInfo) =>
+  TOOL_DEFINITIONS.filter(({ name }) => isAvailable(info, name));
+
 export async function runTool(
   ctx: ToolContext,
   name: string,
   rawInput: unknown
 ): Promise<{ content: string; isError: boolean }> {
   try {
-    if (!Object.hasOwn(TOOLS, name)) throw new ToolError(`Ferramenta desconhecida: ${name}`);
+    if (!Object.hasOwn(TOOLS, name) || !isAvailable(ctx.info, name))
+      throw new ToolError(`Ferramenta desconhecida: ${name}`);
     const definition = TOOLS[name as ToolName] as unknown as Tool<z.ZodType>;
     const input = definition.input.safeParse(rawInput);
     if (!input.success) throw new ToolError(z.prettifyError(input.error));

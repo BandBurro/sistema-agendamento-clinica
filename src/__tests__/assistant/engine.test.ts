@@ -84,7 +84,7 @@ const turn = (
 
 const FIND = [call("find_slots", { from: "2027-01-05", to: "2027-01-05" })];
 const PROPOSE = [call("propose_booking", { slot: "S1", reason: "limpeza" })];
-const CONFIRM = [call("confirm_booking")];
+const CONFIRM = [call("confirm_proposal")];
 
 /** State after the patient has been shown a proposal. */
 async function proposed(port: SchedulingPort) {
@@ -170,6 +170,130 @@ describe("booking", () => {
   });
 });
 
+describe("looking after appointments", () => {
+  const CAN = { reschedule: true, cancel: true, confirmAttendance: true, registerPatient: true };
+  const MINE = {
+    ...SLOT,
+    id: "real-appointment-id",
+    patientId: ANA.id,
+    professional: DENTIST,
+    status: "confirmed",
+    attendanceConfirmed: false,
+  };
+  const NEW_SLOT = { ...SLOT, date: "2027-01-06", start: "14:00", end: "15:00" };
+  const LIST = [call("list_my_appointments")];
+  const fullPort = (overrides: object = {}) =>
+    fakePort({
+      describe: jest.fn(async () => ({
+        contractVersion: "1",
+        clinic: { name: "Clínica", timezone: "America/Sao_Paulo" },
+        capabilities: { booking: "confirmed", ...CAN },
+      })),
+      listAppointments: jest.fn(async () => [MINE]),
+      findSlots: jest.fn(async () => [NEW_SLOT]),
+      cancel: jest.fn(async () => ({ ...MINE, status: "cancelled" })),
+      reschedule: jest.fn(async (input) => ({ ...MINE, ...input, status: "confirmed" })),
+      confirmAttendance: jest.fn(async () => ({ ...MINE, attendanceConfirmed: true })),
+      registerPatient: jest.fn(async () => ANA),
+      ...overrides,
+    } as never);
+
+  it("cancels only after the patient agrees, and tells the staff", async () => {
+    const port = fullPort();
+    const propose = [call("propose_cancellation", { appointment: "A1", reason: "viagem" })];
+    const first = await turn(port, scripted(LIST, propose, CONFIRM, "Certo?"));
+    expect(port.cancel).not.toHaveBeenCalled();
+    expect(first.reply).toContain("Cancelar terça-feira, 05/01, às 09:00");
+
+    const second = await turn(port, scripted(CONFIRM, "Cancelada."), first.state, "sim");
+    expect(port.cancel).toHaveBeenCalledWith(
+      expect.objectContaining({ appointmentId: MINE.id, patientId: ANA.id, reason: "viagem" })
+    );
+    expect(second.notice).toContain("cancelou");
+    expect(second.handoff).toBeNull();
+  });
+
+  it("moves an appointment to an offered slot", async () => {
+    const port = fullPort();
+    const propose = [call("propose_reschedule", { appointment: "A1", slot: "S1" })];
+    const first = await turn(port, scripted(LIST, FIND, propose, "Quarta às 14h, confirma?"));
+    const second = await turn(port, scripted(CONFIRM, "Remarcada!"), first.state, "pode");
+    expect(port.reschedule).toHaveBeenCalledWith(
+      expect.objectContaining({ appointmentId: MINE.id, date: "2027-01-06", start: "14:00" })
+    );
+    expect(port.book).not.toHaveBeenCalled();
+    expect(second.notice).toContain("remarcou");
+  });
+
+  it("leaves appointments of a special length to the staff", async () => {
+    const port = fullPort({ listAppointments: jest.fn(async () => [{ ...MINE, end: "10:30" }]) });
+    const propose = [call("propose_reschedule", { appointment: "A1", slot: "S1" })];
+    const model = scripted(LIST, FIND, propose, "Vou chamar a equipe.");
+    const result = await turn(port, model);
+    expect(model.lastResults()[0].isError).toBe(true);
+    expect(result.state.pending).toBeNull();
+  });
+
+  it("knows which appointment a yes to the reminder is about", async () => {
+    const port = fullPort();
+    const model = scripted([call("confirm_attendance", { appointment: "A1" })], "Até amanhã!");
+    await turn(port, model, undefined, "SIM");
+    expect(JSON.stringify(model.seen[0].messages)).toContain("sem presença confirmada: A1");
+    expect(port.confirmAttendance).toHaveBeenCalledWith(
+      expect.objectContaining({ appointmentId: MINE.id, patientId: ANA.id })
+    );
+  });
+
+  it("registers a new number, then lets it book in the same turn", async () => {
+    const port = fullPort({
+      findPatientsByPhone: jest.fn(async () => []),
+      listAppointments: jest.fn(async () => []),
+    });
+    const register = [
+      call("register_patient", { full_name: "Ana Souza", date_of_birth: "1990-01-01" }),
+    ];
+    const result = await turn(port, scripted(register, FIND, PROPOSE, "Quarta às 14h, confirma?"));
+    expect(port.registerPatient).toHaveBeenCalledWith(
+      expect.objectContaining({ phone: "+5511987654321", dateOfBirth: "1990-01-01" })
+    );
+    expect(result.state.pending).not.toBeNull();
+  });
+
+  it("does not register a number that already has a patient", async () => {
+    const port = fullPort();
+    const register = [
+      call("register_patient", { full_name: "Bia Lima", date_of_birth: "2000-01-01" }),
+    ];
+    const model = scripted(register, "Você já tem cadastro.");
+    await turn(port, model);
+    expect(model.lastResults()[0].isError).toBe(true);
+    expect(port.registerPatient).not.toHaveBeenCalled();
+  });
+
+  it("neither offers nor runs what the clinic's system cannot do", async () => {
+    const port = fakePort();
+    const model = scripted(
+      [call("propose_cancellation", { appointment: "A1" })],
+      "Vou chamar a equipe."
+    );
+    await turn(port, model);
+    const offered = model.seen[0].tools.map((t) => t.name);
+    expect(offered).toContain("propose_booking");
+    expect(offered).not.toContain("propose_cancellation");
+    expect(model.lastResults()[0].isError).toBe(true);
+  });
+
+  it("continues a conversation stored before these existed", async () => {
+    const { state } = await proposed(fakePort());
+    const old = JSON.parse(JSON.stringify(state));
+    delete old.appointments;
+    delete old.pending.kind;
+    const port = fullPort({ listAppointments: jest.fn(async () => []) });
+    await turn(port, scripted(CONFIRM, "Agendado!"), old, "sim");
+    expect(port.book).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("limits", () => {
   it("never shows the model real ids", async () => {
     const model = scripted([call("list_professionals")], FIND, PROPOSE, "09:00, confirma?");
@@ -222,7 +346,7 @@ describe("limits", () => {
     const { state } = await proposed(port);
     const cutOff = {
       text: "",
-      toolCalls: [{ id: "x", name: "confirm_booking", input: {} }],
+      toolCalls: [{ id: "x", name: "confirm_proposal", input: {} }],
       complete: false,
     };
     await expect(turn(port, scripted(cutOff), state, "sim")).rejects.toThrow("stopped early");
