@@ -206,7 +206,7 @@ function AppointmentCard({
       <div className="px-4 py-4 flex-1 min-w-0">
         <div className="space-y-1 min-w-0">
           <StatusBadge status={appt.status} className="mb-1" />
-          <p className="font-semibold text-gray-900 text-sm inline-block first-letter:uppercase">
+          <p className="font-semibold text-gray-900 text-sm first-letter:uppercase">
             {format(utcDateToLocal(appt.date), "EEEE, d 'de' MMMM", { locale: ptBR })}
           </p>
           <div className="flex items-center gap-1.5 text-xs text-gray-500">

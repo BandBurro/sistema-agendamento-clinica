@@ -111,7 +111,7 @@ export function AppointmentModal({
             <DialogTitle className="font-semibold text-gray-900 text-lg">
               Detalhes do Agendamento
             </DialogTitle>
-            <DialogDescription className="text-sm text-gray-400 mt-0.5 inline-block first-letter:uppercase">
+            <DialogDescription className="text-sm text-gray-400 mt-0.5 first-letter:uppercase">
               {format(utcDateToLocal(appointment.date), "EEEE, d 'de' MMMM 'de' yyyy", { locale: ptBR })}
             </DialogDescription>
           </div>

@@ -104,7 +104,7 @@ export function AppointmentDetailPanel({
       <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200 shrink-0">
         <div>
           <h3 className="text-sm font-semibold text-gray-900">Detalhes do Agendamento</h3>
-          <p className="text-xs text-gray-400 mt-0.5 inline-block first-letter:uppercase">
+          <p className="text-xs text-gray-400 mt-0.5 first-letter:uppercase">
             {format(utcDateToLocal(appointment.date), "EEEE, d 'de' MMMM", { locale: ptBR })}
           </p>
         </div>

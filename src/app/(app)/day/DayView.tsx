@@ -327,7 +327,7 @@ export function DayView({ dentists, role }: Props) {
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           <button onClick={() => navigateDay(-1)} className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500">‹</button>
-          <h1 className="text-xl font-bold text-gray-900 inline-block first-letter:uppercase">
+          <h1 className="text-xl font-bold text-gray-900 first-letter:uppercase">
             {format(parseISO(dateParam), "EEEE, d 'de' MMMM 'de' yyyy", { locale: ptBR })}
           </h1>
           <button onClick={() => navigateDay(1)} className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500">›</button>
