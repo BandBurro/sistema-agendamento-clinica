@@ -48,11 +48,17 @@ Sessions are checked against the database on every request (`auth.ts`): deactiva
 
 `REQUESTED` → `SCHEDULED` → `IN_PROGRESS` → `COMPLETED` | `CANCELLED`
 
+`SCHEDULED` → `NO_SHOW` when the patient did not come. `CANCELLED` and `NO_SHOW` give up their time (`FREES_TIME` in `src/types`).
+
 Status changes trigger WhatsApp notifications via the notification service. The same status-to-color mapping is used across all views (calendar, kanban, day view).
 
 ### Front Desk
 
 `src/modules/appointments/visit.ts`: on the day, reception checks a patient in (`arrivedAt`) and reception or the professional calls them (`calledAt`). The status stays `SCHEDULED` until the visit starts. `/front-desk` is the queue; `/call-screen` is for the waiting-room television and shows only a first name and an initial.
+
+### Reports
+
+`src/modules/reports.ts` counts appointments by outcome for a period (`/reports`, admins only, also as CSV). The no-show rate is no-shows over visits that had an outcome, and `open` counts past ones nobody closed.
 
 ### Notification Service
 

@@ -22,6 +22,8 @@ enum AppointmentStatus {
   IN_PROGRESS
   COMPLETED
   CANCELLED
+  /// The patient did not come
+  NO_SHOW
 }
 
 enum NotificationStatus {

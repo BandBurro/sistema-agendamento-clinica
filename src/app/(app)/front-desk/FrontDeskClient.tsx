@@ -52,11 +52,21 @@ export function FrontDeskClient({ role }: { role: Role }) {
     }
     await refresh();
     setSaving(null);
+    return Boolean(res?.ok);
   }
   const visit = (a: AppointmentWithRelations, action: VisitAction) =>
     send(a.id, "/visit", "POST", { action });
   const move = (a: AppointmentWithRelations, status: string) =>
     send(a.id, "", "PATCH", { status });
+
+  /** Off the list at a tap, so there must be a way back for a wrong one. */
+  async function markMissed(a: AppointmentWithRelations) {
+    if (!(await move(a, "NO_SHOW"))) return;
+    toast.success(`Falta de ${a.patient.user.name} registrada.`, {
+      duration: 10_000,
+      action: { label: "Desfazer", onClick: () => move(a, "SCHEDULED") },
+    });
+  }
 
   const all = appointments ?? [];
   const expected = all.filter((a) => a.status === "SCHEDULED" && !a.arrivedAt);
@@ -145,6 +155,11 @@ export function FrontDeskClient({ role }: { role: Role }) {
                   {isReception && (
                     <Action primary busy={saving === a.id} onClick={() => visit(a, "arrive")}>
                       Chegou
+                    </Action>
+                  )}
+                  {isReception && starts(a) <= clinicNow(new Date()).time && (
+                    <Action busy={saving === a.id} onClick={() => markMissed(a)}>
+                      Faltou
                     </Action>
                   )}
                 </Row>

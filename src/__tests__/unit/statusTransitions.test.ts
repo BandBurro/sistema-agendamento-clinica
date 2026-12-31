@@ -1,3 +1,4 @@
+import { nextStatuses } from "@/modules/appointments/next-statuses";
 import { VALID_TRANSITIONS, STATUS_LABELS } from "@/types";
 import type { AppointmentStatus } from "@/generated/prisma/client";
 
@@ -26,6 +27,26 @@ describe("VALID_TRANSITIONS", () => {
     expect(VALID_TRANSITIONS.COMPLETED).toContain("IN_PROGRESS");
   });
 
+  it("NO_SHOW comes only from SCHEDULED, and can be undone", () => {
+    expect(VALID_TRANSITIONS.SCHEDULED).toContain("NO_SHOW");
+    expect(VALID_TRANSITIONS.REQUESTED).not.toContain("NO_SHOW");
+    expect(VALID_TRANSITIONS.NO_SHOW).toEqual(["SCHEDULED"]);
+  });
+
+  it("offers NO_SHOW only once the time has come and nobody arrived", () => {
+    const visit = {
+      status: "SCHEDULED" as const,
+      date: new Date("2020-01-06T00:00:00Z"),
+      startTime: new Date("1970-01-01T09:00:00Z"),
+      arrivedAt: null,
+    };
+    expect(nextStatuses(visit)).toContain("NO_SHOW");
+    expect(nextStatuses({ ...visit, arrivedAt: new Date() })).not.toContain("NO_SHOW");
+    expect(nextStatuses({ ...visit, date: new Date("2999-01-07T00:00:00Z") })).not.toContain(
+      "NO_SHOW"
+    );
+  });
+
   it("CANCELLED can be reopened to REQUESTED", () => {
     expect(VALID_TRANSITIONS.CANCELLED).toContain("REQUESTED");
   });
@@ -52,6 +73,7 @@ describe("STATUS_LABELS", () => {
       "IN_PROGRESS",
       "COMPLETED",
       "CANCELLED",
+      "NO_SHOW",
     ];
     statuses.forEach((s) => {
       expect(STATUS_LABELS[s]).toBeTruthy();

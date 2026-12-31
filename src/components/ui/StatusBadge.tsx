@@ -1,4 +1,4 @@
-import { Ban, CalendarCheck, CircleCheck, Hourglass, Stethoscope } from "lucide-react";
+import { Ban, CalendarCheck, CircleCheck, Hourglass, Stethoscope, UserX } from "lucide-react";
 import { STATUS_LABELS, STATUS_STYLES } from "@/types";
 import type { AppointmentStatus } from "@/generated/prisma/client";
 
@@ -8,6 +8,7 @@ const STATUS_ICONS = {
   IN_PROGRESS: Stethoscope,
   COMPLETED: CircleCheck,
   CANCELLED: Ban,
+  NO_SHOW: UserX,
 } satisfies Record<AppointmentStatus, unknown>;
 
 /** A status is never told by color alone: every view shows its icon or its name. */

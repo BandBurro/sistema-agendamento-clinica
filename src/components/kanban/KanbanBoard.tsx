@@ -31,6 +31,7 @@ const COLUMNS: AppointmentStatus[] = [
   "IN_PROGRESS",
   "COMPLETED",
   "CANCELLED",
+  "NO_SHOW",
 ];
 
 interface Props {

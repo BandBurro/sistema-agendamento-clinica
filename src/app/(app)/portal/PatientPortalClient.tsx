@@ -37,7 +37,7 @@ export function PatientPortalClient({ patientName }: Props) {
   const upcoming = appointments.filter((a) =>
     ["REQUESTED", "SCHEDULED", "IN_PROGRESS"].includes(a.status)
   );
-  const past = appointments.filter((a) => ["COMPLETED", "CANCELLED"].includes(a.status));
+  const past = appointments.filter((a) => ["COMPLETED", "CANCELLED", "NO_SHOW"].includes(a.status));
 
   return (
     <div className="h-full overflow-y-auto px-4 sm:px-6 py-6 space-y-6 max-w-2xl">

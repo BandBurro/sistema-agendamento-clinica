@@ -3,7 +3,7 @@ import { after, NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
 import { APPOINTMENT_INCLUDE } from "@/modules/appointments/include";
-import { dateToDb, timeToDb } from "@/lib/clinic-time";
+import { clinicNow, dateToDb, timeToDb } from "@/lib/clinic-time";
 import {
   assertNoClash,
   assertValidTime,
@@ -13,9 +13,9 @@ import {
 } from "@/modules/appointments/booking";
 import { requireAuth } from "@/lib/auth-helpers";
 import { canAccessAppointment } from "@/lib/appointment-access";
-import { deliverNotifications, queueAppointmentNews } from "@/services/notification";
+import { deliverNotifications, dropWaitingNews, queueAppointmentNews } from "@/services/notification";
 import type { AppointmentWithRelations } from "@/types";
-import { VALID_TRANSITIONS } from "@/types";
+import { FREES_TIME, VALID_TRANSITIONS } from "@/types";
 import type { AppointmentStatus } from "@/generated/prisma/client";
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -101,9 +101,21 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       const moved =
         place.date !== current.date || place.start !== current.start || place.end !== current.end;
 
+      if (moved && existing.status === "NO_SHOW") {
+        throw new BookingError("Para quem faltou, crie um novo agendamento.", 409);
+      }
+      if (status === "NO_SHOW" && existing.status !== "NO_SHOW") {
+        const today = clinicNow(new Date());
+        if (`${current.date} ${current.start}` > `${today.date} ${today.time}`) {
+          throw new BookingError("Essa consulta ainda não começou.", 409);
+        }
+        if (latest.arrivedAt) throw new BookingError("Esse paciente já chegou à recepção.", 409);
+      }
+
       if (moved) await assertValidTime(tx, place);
-      // Moving, or bringing back a cancelled appointment, needs the time to be free
-      if (moved || (existing.status === "CANCELLED" && status === "REQUESTED")) {
+      // Moving, or bringing back one that gave up its time, needs the time to be free
+      const returns = status && !FREES_TIME.includes(status) && FREES_TIME.includes(existing.status);
+      if (moved || returns) {
         await assertNoClash(tx, place);
       } else if (existing.status === "REQUESTED" && status === "SCHEDULED") {
         await assertNoClash(tx, place, true);
@@ -126,7 +138,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         include: APPOINTMENT_INCLUDE,
       });
       const statusChanged = changed.status !== existing.status;
-      if (statusChanged || moved) {
+      if (statusChanged && [existing.status, changed.status].includes("NO_SHOW")) {
+        // A record for the clinic, not news for the patient
+        await dropWaitingNews(tx, id);
+      } else if (statusChanged || moved) {
         await queueAppointmentNews(tx, changed as unknown as AppointmentWithRelations, {
           statusChanged,
         });
