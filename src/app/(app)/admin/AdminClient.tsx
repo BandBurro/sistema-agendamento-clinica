@@ -1,5 +1,6 @@
 "use client";
 
+import { suggestedSpecialties } from "@/lib/specialties";
 import { useState, useEffect } from "react";
 import type { Role } from "@/generated/prisma/client";
 import { toast } from "sonner";
@@ -25,7 +26,7 @@ interface DentistRow {
 
 const ROLE_LABELS: Record<Role, string> = {
   ADMIN: "Admin",
-  DENTIST: "Dentista",
+  DENTIST: "Profissional",
   RECEPTIONIST: "Recepcionista",
   PATIENT: "Paciente",
 };
@@ -42,7 +43,7 @@ const DAYS: { value: WorkingHour["day"]; label: string }[] = [
 
 const TABS = {
   users: "Usuários",
-  dentists: "Dentistas",
+  dentists: "Profissionais",
   services: "Serviços",
   timeOff: "Folgas",
 };
@@ -286,7 +287,7 @@ export function AdminClient() {
       {tab === "dentists" && (
         <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
           <div className="px-6 py-4 border-b border-gray-200">
-            <h2 className="text-base font-semibold text-gray-900">Dentistas</h2>
+            <h2 className="text-base font-semibold text-gray-900">Profissionais</h2>
             <p className="text-xs text-gray-400 mt-0.5">Gerencie especialidades e horários de atendimento.</p>
           </div>
 
@@ -294,7 +295,7 @@ export function AdminClient() {
             <div className="h-40 flex items-center justify-center text-gray-400 text-sm">Carregando...</div>
           ) : dentists.length === 0 ? (
             <div className="h-40 flex items-center justify-center text-gray-400 text-sm">
-              Nenhum dentista cadastrado. Crie um usuário com perfil Dentista na aba Usuários.
+              Nenhum profissional cadastrado. Crie um usuário com perfil Profissional na aba Usuários.
             </div>
           ) : (
             <div className="divide-y divide-gray-200">
@@ -302,6 +303,7 @@ export function AdminClient() {
                 <DentistRow
                   key={dentist.id}
                   dentist={dentist}
+                  specialties={suggestedSpecialties(dentists.map((d) => d.specialty))}
                   isEditing={editingDentist?.id === dentist.id}
                   editingData={editingDentist?.id === dentist.id ? editingDentist : null}
                   onEdit={() => setEditingDentist({ ...dentist, workingHours: [...dentist.workingHours] })}
@@ -320,6 +322,7 @@ export function AdminClient() {
 
 function DentistRow({
   dentist,
+  specialties,
   isEditing,
   editingData,
   onEdit,
@@ -332,6 +335,7 @@ function DentistRow({
   editingData: DentistRow | null;
   onEdit: () => void;
   onCancel: () => void;
+  specialties: string[];
   onSave: () => void;
   onChangeEditing: (d: DentistRow) => void;
 }) {
@@ -391,10 +395,16 @@ function DentistRow({
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1.5">Especialidade</label>
         <input
+          list="specialties"
           value={data.specialty}
           onChange={(e) => onChangeEditing({ ...data, specialty: e.target.value })}
           className="px-3 py-2 border border-control rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full max-w-sm"
         />
+        <datalist id="specialties">
+          {specialties.map((name) => (
+            <option key={name} value={name} />
+          ))}
+        </datalist>
       </div>
 
       <div>

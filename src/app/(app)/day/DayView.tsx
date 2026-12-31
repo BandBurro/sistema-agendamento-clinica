@@ -353,7 +353,7 @@ export function DayView({ dentists, role }: Props) {
           <div className="flex">
             {/* Time axis */}
             <div className="w-14 shrink-0 border-r border-gray-200">
-              <div className="h-10 border-b border-gray-200" />
+              <div className="h-12 border-b border-gray-200" />
               {hours.map((h) => (
                 <div key={h} className="relative" style={{ height: SLOT_HEIGHT }}>
                   <span className="absolute -top-2.5 right-2 text-xs text-gray-400">
@@ -371,10 +371,11 @@ export function DayView({ dentists, role }: Props) {
 
               return (
                 <div key={dentist.id} className="flex-1 min-w-[160px] border-r border-gray-200 last:border-r-0">
-                  <div className="h-10 border-b border-gray-200 flex items-center justify-center px-2">
+                  <div className="h-12 border-b border-gray-200 flex flex-col items-center justify-center px-2">
                     <span className="text-xs font-medium text-gray-700 truncate text-center">
                       {dentist.user.name}
                     </span>
+                    <span className="text-xs text-gray-500 truncate">{dentist.specialty}</span>
                   </div>
 
                   <div
@@ -480,7 +481,7 @@ export function DayView({ dentists, role }: Props) {
 
             {dentists.length === 0 && (
               <div className="flex-1 flex items-center justify-center h-64 text-gray-400 text-sm">
-                Nenhum dentista encontrado.
+                Nenhum profissional encontrado.
               </div>
             )}
           </div>

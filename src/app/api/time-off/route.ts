@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
   }
   const { dentistId, startDate, endDate, startTime, endTime, reason } = parsed.data;
   if (dentistId && !(await prisma.dentist.findUnique({ where: { id: dentistId } }))) {
-    return NextResponse.json({ error: "Dentista não encontrado." }, { status: 404 });
+    return NextResponse.json({ error: "Profissional não encontrado." }, { status: 404 });
   }
 
   const dates = { gte: dateToDb(startDate), lte: dateToDb(endDate) };

@@ -7,16 +7,20 @@ import { clinicToday } from "@/lib/clinic-time";
 import type { Slot } from "@/modules/assistant/contract";
 
 interface Props {
-  dentistId: string;
+  dentistId?: string;
+  /** Without a dentistId: anyone in this specialty. */
+  specialty?: string;
+  /** Names by professional id, shown when the times belong to several people. */
+  names?: Map<string, string>;
   value: Slot | null;
   onChange: (slot: Slot | null) => void;
 }
 
-/** The dentist's next free times, grouped by day. */
-export function SlotPicker({ dentistId, value, onChange }: Props) {
+/** The next free times of one professional or a whole specialty, grouped by day. */
+export function SlotPicker({ dentistId = "", specialty = "", names, value, onChange }: Props) {
   const [from, setFrom] = useState(clinicToday);
   const [answer, setAnswer] = useState<{ query: string; slots: Slot[] | null } | null>(null);
-  const query = new URLSearchParams({ dentistId, from }).toString();
+  const query = new URLSearchParams({ dentistId, specialty, from }).toString();
 
   useEffect(() => {
     let current = true;
@@ -71,10 +75,13 @@ export function SlotPicker({ dentistId, value, onChange }: Props) {
               </legend>
               <div className="flex flex-wrap gap-2">
                 {slots.map((slot) => {
-                  const chosen = value?.date === slot.date && value.start === slot.start;
+                  const chosen =
+                    value?.date === slot.date &&
+                    value.start === slot.start &&
+                    value.professionalId === slot.professionalId;
                   return (
                     <button
-                      key={slot.start}
+                      key={`${slot.start} ${slot.professionalId}`}
                       type="button"
                       aria-pressed={chosen}
                       onClick={() => onChange(slot)}
@@ -85,6 +92,11 @@ export function SlotPicker({ dentistId, value, onChange }: Props) {
                       }`}
                     >
                       {slot.start}
+                      {names && (
+                        <span className="block text-xs opacity-80">
+                          {names.get(slot.professionalId)}
+                        </span>
+                      )}
                     </button>
                   );
                 })}

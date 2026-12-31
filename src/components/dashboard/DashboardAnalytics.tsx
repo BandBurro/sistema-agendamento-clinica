@@ -297,7 +297,7 @@ export function DashboardAnalytics({
 
         {/* ── Per-dentist bar ────────────────────────────────────────────── */}
         <div className="flex flex-col justify-between shrink-0 min-w-[160px]">
-          <p className="text-xs text-gray-400">Carga por dentista</p>
+          <p className="text-xs text-gray-400">Carga por profissional</p>
           {loading ? (
             <Skeleton className="h-14 w-full mt-1" />
           ) : stats?.dentistWorkload.length ? (

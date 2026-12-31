@@ -99,7 +99,7 @@ interface Props {
   onReschedule?: (id: string, date: string, startTime: string, endTime: string) => void;
   onCreateRequest?: (date: string, startTime: string, endTime: string, dentistId?: string) => void;
   /** Each gets a column, even on a day off. Others appear when they have appointments. */
-  dentists?: { id: string; name: string }[];
+  dentists?: { id: string; name: string; specialty: string }[];
   canInteract?: boolean;
 }
 
@@ -127,11 +127,11 @@ export function DayDetailView({
   );
 
   const columns = useMemo(() => {
-    const names = new Map(dentists?.map((d) => [d.id, d.name]));
-    for (const a of dayAppts) names.set(a.dentistId, a.dentist.user.name);
-    return [...names]
-      .map(([id, name]) => ({ id, name }))
-      .sort((a, b) => a.name.localeCompare(b.name));
+    const people = new Map(dentists?.map((d) => [d.id, d]));
+    for (const { dentistId: id, dentist } of dayAppts) {
+      people.set(id, { id, name: dentist.user.name, specialty: dentist.specialty });
+    }
+    return [...people.values()].sort((a, b) => a.name.localeCompare(b.name));
   }, [dentists, dayAppts]);
   const columnCount = Math.max(columns.length, 1);
   const lanes = useMemo(() => {
@@ -393,12 +393,13 @@ export function DayDetailView({
           {columns.length > 0 && (
             <div className="flex border-b border-gray-200 shrink-0">
               <div className="w-14 shrink-0 border-r border-gray-200" />
-              {columns.map(({ id, name }) => (
+              {columns.map(({ id, name, specialty }) => (
                 <p
                   key={id}
                   className="flex-1 min-w-0 px-2 py-2 text-xs font-semibold text-gray-700 text-center truncate border-l border-gray-200 first-of-type:border-l-0"
                 >
                   {name}
+                  <span className="block truncate font-normal text-gray-500">{specialty}</span>
                 </p>
               ))}
             </div>

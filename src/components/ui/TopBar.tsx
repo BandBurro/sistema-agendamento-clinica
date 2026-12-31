@@ -12,7 +12,7 @@ interface Props {
 const ROLE_LABELS: Record<Role, string> = {
   ADMIN: "Administrador",
   RECEPTIONIST: "Recepcionista",
-  DENTIST: "Dentista",
+  DENTIST: "Profissional",
   PATIENT: "Paciente",
 };
 

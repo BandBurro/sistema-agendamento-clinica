@@ -107,7 +107,7 @@ const timeOf = async (id: string) =>
       await existing("09:00", "10:00", { status: "REQUESTED" });
       const res = await post(at(start, end));
       expect(res.status).toBe(409);
-      expect((await res.json()).error).toBe("O dentista já tem consulta das 09:00 às 10:00.");
+      expect((await res.json()).error).toBe("O profissional já tem consulta das 09:00 às 10:00.");
     });
 
     it("refuses a second appointment for the patient at the same time", async () => {

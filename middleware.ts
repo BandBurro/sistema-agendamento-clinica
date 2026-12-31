@@ -42,5 +42,5 @@ export default auth((req: NextRequest & { auth: { user?: { role?: string } } | n
 });
 
 export const config = {
-  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|login|register|verify-email|forgot-password|reset-password).*)"],
+  matcher: ["/((?!api|_next/static|_next/image|icon.svg|login|register|verify-email|forgot-password|reset-password).*)"],
 };

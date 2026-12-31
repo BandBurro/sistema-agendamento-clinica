@@ -23,7 +23,7 @@ interface Stats {
 
 interface Props {
   role: Role;
-  dentists: { id: string; user: { name: string } }[];
+  dentists: { id: string; specialty: string; user: { name: string } }[];
   stats: Stats;
 }
 
@@ -76,7 +76,7 @@ export function DashboardClient({ role, dentists, stats }: Props) {
       canFilter
         ? dentists
             .filter((d) => !selectedDentist || d.id === selectedDentist)
-            .map((d) => ({ id: d.id, name: d.user.name }))
+            .map((d) => ({ id: d.id, name: d.user.name, specialty: d.specialty }))
         : undefined,
     [canFilter, dentists, selectedDentist]
   );
@@ -185,11 +185,11 @@ export function DashboardClient({ role, dentists, stats }: Props) {
               <select
                 value={selectedDentist}
                 onChange={(e) => setSelectedDentist(e.target.value)}
-                className="text-sm text-gray-900 border border-control rounded-md px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 hover:border-gray-600 transition-colors cursor-pointer"
+                className="max-w-56 text-sm text-gray-900 border border-control rounded-md px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 hover:border-gray-600 transition-colors cursor-pointer"
               >
-                <option value="">Todos os dentistas</option>
+                <option value="">Todos os profissionais</option>
                 {dentists.map((d) => (
-                  <option key={d.id} value={d.id}>{d.user.name}</option>
+                  <option key={d.id} value={d.id}>{d.user.name} — {d.specialty}</option>
                 ))}
               </select>
             </div>

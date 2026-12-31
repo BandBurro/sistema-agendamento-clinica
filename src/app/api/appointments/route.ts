@@ -92,7 +92,7 @@ export async function POST(req: NextRequest) {
     const place = { patientId, dentistId, date, start: startTime, end: endTime };
     const appointment = await prisma.$transaction(async (tx) => {
       if (!(await lockCalendar(tx, dentistId, patientId))) {
-        throw new BookingError("Dentista ou paciente não encontrado.", 404);
+        throw new BookingError("Profissional ou paciente não encontrado.", 404);
       }
       await assertValidTime(tx, place);
       await assertNoClash(tx, place);

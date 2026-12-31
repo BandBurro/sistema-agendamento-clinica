@@ -1,5 +1,6 @@
 "use client";
 
+import { CLINIC_NAME } from "@/lib/clinic";
 import { useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
@@ -149,15 +150,15 @@ export default function LoginPage() {
       <div className="hidden lg:flex w-[46%] bg-indigo-600 items-center justify-center p-16 relative overflow-hidden">
 
         <div className="relative text-white max-w-sm">
-          <BrandMark className="w-14 h-14 -ml-3 mb-6" />
-          <h2 className="text-3xl font-bold mb-3">Clínica Dental</h2>
+          <BrandMark className="w-14 h-14 mb-6" />
+          <h2 className="text-3xl font-bold mb-3">{CLINIC_NAME}</h2>
           <p className="text-indigo-100 text-sm mb-10 leading-relaxed">
-            Sistema de gestão completo para sua clínica odontológica
+            Agendamento de consultas para clínicas de todas as especialidades
           </p>
           <ul className="space-y-3 text-left">
             {[
               "Agendamentos e calendário integrado",
-              "Gestão de dentistas e pacientes",
+              "Profissionais e pacientes em um só lugar",
               "Notificações automáticas via WhatsApp",
             ].map((item) => (
               <li key={item} className="flex items-center gap-3 text-sm text-indigo-50">

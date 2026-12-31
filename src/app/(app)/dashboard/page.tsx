@@ -10,7 +10,7 @@ export default async function DashboardPage() {
   const role = session.user.role;
   const userId = session.user.id;
 
-  let dentists: { id: string; user: { name: string } }[] = [];
+  let dentists: { id: string; specialty: string; user: { name: string } }[] = [];
   if (role === "ADMIN" || role === "RECEPTIONIST") {
     dentists = await prisma.dentist.findMany({
       include: { user: { select: { name: true } } },

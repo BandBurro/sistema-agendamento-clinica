@@ -124,7 +124,7 @@ export function NewAppointmentModal({ dentists, prefill, onClose, onCreated }: P
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">Dentista</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1.5">Profissional</label>
             <select
               value={dentistId}
               onChange={(e) => setDentistId(e.target.value)}
@@ -132,7 +132,7 @@ export function NewAppointmentModal({ dentists, prefill, onClose, onCreated }: P
               className="w-full px-3 py-2 border border-control rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
             >
               {dentists.map((d) => (
-                <option key={d.id} value={d.id}>{d.user.name}</option>
+                <option key={d.id} value={d.id}>{d.user.name} — {d.specialty}</option>
               ))}
             </select>
           </div>

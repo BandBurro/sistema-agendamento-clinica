@@ -1,6 +1,6 @@
-# Sistema de Agendamento — Clínica Dental
+# Sistema de Agendamento para Clínicas de Saúde
 
-Full-stack dental clinic scheduling and management system built with Next.js, PostgreSQL, and Tailwind CSS. University project.
+Scheduling and management for health clinics of any specialty, built with Next.js, PostgreSQL, and Tailwind CSS. University project.
 
 ## Live Application
 

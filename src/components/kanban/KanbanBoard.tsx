@@ -168,9 +168,9 @@ export function KanbanBoard({ dentists }: Props) {
             onChange={(e) => setDentistFilter(e.target.value)}
             className="text-sm text-gray-900 border border-control rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
           >
-            <option value="">Todos os dentistas</option>
+            <option value="">Todos os profissionais</option>
             {dentists.map((d) => (
-              <option key={d.id} value={d.id}>{d.user.name}</option>
+              <option key={d.id} value={d.id}>{d.user.name} — {d.specialty}</option>
             ))}
           </select>
         )}

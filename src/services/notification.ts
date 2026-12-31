@@ -9,6 +9,7 @@ import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import type { AppointmentStatus, Prisma } from "@/generated/prisma/client";
 import { addDays, clinicNow, dateToDb, toInstant } from "@/lib/clinic-time";
+import { CLINIC_NAME } from "@/lib/clinic";
 import { prisma } from "@/lib/prisma";
 import { utcDateToLocal, utcTimeToLocal } from "@/lib/time";
 import type { AppointmentWithRelations } from "@/types";
@@ -61,8 +62,8 @@ function statusMessage(appointment: AppointmentWithRelations): string {
       `Olá, ${patient.user.name}! Sua consulta foi agendada.\n\n` +
       `📅 *Data:* ${formatDate(appointment.date)}\n` +
       `🕐 *Horário:* ${formatTime(appointment.startTime)}\n` +
-      `👨‍⚕️ *Dentista:* ${dentist.user.name}\n` +
-      `🦷 *Especialidade:* ${dentist.specialty}\n\n` +
+      `👤 *Profissional:* ${dentist.user.name}\n` +
+      `🩺 *Especialidade:* ${dentist.specialty}\n\n` +
       `_Caso precise remarcar, entre em contato conosco._`
     );
   }
@@ -70,7 +71,7 @@ function statusMessage(appointment: AppointmentWithRelations): string {
     `📋 *Atualização do Agendamento*\n\n` +
     `Olá, ${patient.user.name}!\n` +
     `O status do seu agendamento foi atualizado para: *${STATUS_LABELS[status as AppointmentStatus]}*.\n\n` +
-    `_Clínica Dental_`
+    `_${CLINIC_NAME}_`
   );
 }
 
@@ -94,10 +95,10 @@ const reminderMessage = (
   `⏰ *Lembrete de Consulta*\n\n` +
   `Olá, ${patient.user.name}! Sua consulta é amanhã.\n\n` +
   `🕐 *Horário:* ${formatTime(startTime)}\n` +
-  `👨‍⚕️ *Dentista:* ${dentist.user.name}\n\n` +
+  `👤 *Profissional:* ${dentist.user.name}\n\n` +
   (askAttendance
     ? ATTENDANCE_QUESTION
-    : `_Não se esqueça! Clínica Dental_`);
+    : `_Não se esqueça! ${CLINIC_NAME}_`);
 
 /** Drops messages that a change just made out of date. Returns how many. */
 export async function dropWaitingNews(tx: Tx, appointmentId: string): Promise<number> {

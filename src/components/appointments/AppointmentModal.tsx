@@ -131,8 +131,9 @@ export function AppointmentModal({
               <p className="font-semibold text-gray-900">{appointment.patient.user.name}</p>
             </div>
             <div className="bg-gray-50 rounded-xl p-3">
-              <p className="text-gray-400 text-xs mb-1">Dentista</p>
+              <p className="text-gray-400 text-xs mb-1">Profissional</p>
               <p className="font-semibold text-gray-900">{appointment.dentist.user.name}</p>
+              <p className="text-xs text-gray-500">{appointment.dentist.specialty}</p>
             </div>
             <div className="bg-gray-50 rounded-xl p-3">
               <p className="text-gray-400 text-xs mb-1">Horário</p>

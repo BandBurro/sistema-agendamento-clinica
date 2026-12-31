@@ -128,8 +128,9 @@ export function AppointmentDetailPanel({
 
           <div className="grid grid-cols-2 gap-2 pt-1">
             <div>
-              <p className="text-xs text-gray-400 mb-0.5">Dentista</p>
+              <p className="text-xs text-gray-400 mb-0.5">Profissional</p>
               <p className="text-sm font-medium text-gray-800">{appointment.dentist.user.name}</p>
+              <p className="text-xs text-gray-500">{appointment.dentist.specialty}</p>
             </div>
             <div>
               <p className="text-xs text-gray-400 mb-0.5">Horário</p>

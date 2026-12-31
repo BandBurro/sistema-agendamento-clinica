@@ -3,6 +3,8 @@
  * SchedulingPort, and the model only ever sees handles (D1, S1, C1) that this
  * conversation issued, never real ids.
  */
+import { sameSpecialty } from "@/lib/specialties";
+import { findSlotsAmong } from "./slots";
 import { z } from "zod";
 import { addDays, toMinutes, weekdayOf } from "@/lib/clinic-time";
 import {
@@ -203,7 +205,7 @@ function carryOut(ctx: ToolContext, patientId: string, proposal: Proposal): Prom
 export const TOOLS = {
   list_professionals: tool({
     description:
-      "Lista os dentistas que atendem na clínica, com a especialidade de cada um. Use para escolher o profissional adequado ao que o paciente relatou.",
+      "Lista os profissionais que atendem na clínica, com a especialidade de cada um. Use para escolher o profissional adequado ao que o paciente relatou.",
     input: z.object({}),
     run: async (ctx) =>
       Object.entries(await loadProfessionals(ctx)).map(([handle, p]) => ({
@@ -222,7 +224,13 @@ export const TOOLS = {
       professional: z
         .string()
         .optional()
-        .describe("Código do dentista (ex.: D1). Omita para buscar em todos"),
+        .describe("Código do profissional (ex.: D1). Omita para buscar em vários"),
+      specialty: z
+        .string()
+        .optional()
+        .describe(
+          "Especialidade, como veio de list_professionals: busca em todos os profissionais dela. Sem código nem especialidade, busca na clínica toda"
+        ),
       starts_from: z.string().optional().describe("Só horários a partir desta hora, HH:mm"),
       starts_before: z.string().optional().describe("Só horários antes desta hora, HH:mm"),
     }),
@@ -230,16 +238,27 @@ export const TOOLS = {
       await loadProfessionals(ctx);
       const professional = input.professional ? ctx.professionals[input.professional] : undefined;
       if (input.professional && !professional) {
-        throw new ToolError("Dentista desconhecido. Use list_professionals.");
+        throw new ToolError("Profissional desconhecido. Use list_professionals.");
       }
-      const found = await ctx.port.findSlots({
-        professionalId: professional?.id,
+      const specialists =
+        input.specialty && !professional
+          ? Object.values(ctx.professionals).filter(
+              (p) => p.specialty && sameSpecialty(p.specialty, input.specialty!)
+            )
+          : null;
+      if (specialists?.length === 0) {
+        throw new ToolError("A clínica não tem essa especialidade. Use list_professionals.");
+      }
+      const query = {
         from: input.from,
         to: input.to,
         startsFrom: input.starts_from,
         startsBefore: input.starts_before,
         limit: SLOTS_SHOWN,
-      });
+      };
+      const found = specialists
+        ? await findSlotsAmong(ctx.port, specialists, query)
+        : await ctx.port.findSlots({ ...query, professionalId: professional?.id });
       const slots = found.map((slot) => {
         const handle = `S${++ctx.slotCount}`;
         ctx.slots[handle] = slot;
@@ -256,7 +275,7 @@ export const TOOLS = {
         slots,
         more:
           slots.length === SLOTS_SHOWN
-            ? "Há mais horários além destes. Restrinja o período, a hora ou o dentista para vê-los."
+            ? "Há mais horários além destes. Restrinja o período, a hora ou o profissional para vê-los."
             : undefined,
       };
     },

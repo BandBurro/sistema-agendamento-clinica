@@ -118,7 +118,7 @@ export function ServicesTab() {
         <form onSubmit={submit} className="grid sm:grid-cols-4 gap-3 items-end">
           <label className="text-sm text-gray-700">
             Nome
-            <input name="name" required placeholder="Limpeza" className={INPUT} />
+            <input name="name" required placeholder="Consulta de retorno" className={INPUT} />
           </label>
           <label className="text-sm text-gray-700">
             Duração (min)

@@ -56,13 +56,13 @@ export async function assertValidTime(tx: Tx, place: Placement, now = new Date()
     where: { id: dentistId },
     include: { user: { select: { active: true } } },
   });
-  if (!dentist.user.active) throw new BookingError("Este dentista não está atendendo.", 409);
+  if (!dentist.user.active) throw new BookingError("Este profissional não está atendendo.", 409);
   const timeOff = await loadTimeOff(tx, date, date);
   if (timeOff(dentistId, date).some((off) => overlaps(place, off))) {
     throw new BookingError("Há uma folga ou fechamento nesse horário.", 409);
   }
   if (!worksDuring(parseWorkingHours(dentist.workingHours), date, place)) {
-    throw new BookingError("O dentista não atende nesse dia e horário.", 409);
+    throw new BookingError("O profissional não atende nesse dia e horário.", 409);
   }
 }
 
@@ -85,7 +85,7 @@ export async function assertNoClash(tx: Tx, place: Placement, confirmedOnly = fa
   if (!clash) return;
 
   const { start, end } = toRange(clash);
-  const who = clash.dentistId === place.dentistId ? "O dentista" : "O paciente";
+  const who = clash.dentistId === place.dentistId ? "O profissional" : "O paciente";
   throw new BookingError(`${who} já tem consulta das ${start} às ${end}.`, 409);
 }
 

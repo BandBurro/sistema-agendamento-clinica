@@ -1,3 +1,4 @@
+import { CLINIC_NAME } from "@/lib/clinic";
 import type { Metadata } from "next";
 import { Geist } from "next/font/google";
 import "./globals.css";
@@ -7,8 +8,8 @@ import { Toaster } from "@/components/ui/sonner";
 const geist = Geist({subsets:['latin'],variable:'--font-sans'});
 
 export const metadata: Metadata = {
-  title: "Clínica Dental — Sistema de Agendamento",
-  description: "Sistema de agendamento para clínica odontológica",
+  title: `${CLINIC_NAME} — Agendamento`,
+  description: "Agendamento de consultas para clínicas de saúde",
 };
 
 export default function RootLayout({

@@ -226,7 +226,7 @@ function AppointmentCard({
             {format(utcTimeToLocal(appt.startTime), "HH:mm")} –{" "}
             {format(utcTimeToLocal(appt.endTime), "HH:mm")}
             <span className="text-gray-200 mx-0.5">·</span>
-            {appt.dentist.user.name}
+            {appt.dentist.user.name} · {appt.dentist.specialty}
           </div>
           {appt.notes && <p className="text-xs text-gray-400 truncate">{appt.notes}</p>}
           {onChanged && ["REQUESTED", "SCHEDULED"].includes(appt.status) && (
