@@ -56,6 +56,7 @@ export default function RegisterPage() {
     cidade: "",
     uf: "",
   });
+  const [accepted, setAccepted] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [serverError, setServerError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -102,7 +103,7 @@ export default function RegisterPage() {
     setServerError("");
 
     // Client-side Zod validation
-    const parsed = registerSchema.safeParse(form);
+    const parsed = registerSchema.safeParse({ ...form, acceptedPrivacy: accepted });
     if (!parsed.success) {
       const flat = parsed.error.flatten().fieldErrors;
       const errs: FieldErrors = {};
@@ -475,6 +476,33 @@ export default function RegisterPage() {
                 </div>
               </div>
             </fieldset>
+
+            <div>
+              <label className="flex items-start gap-2.5 text-sm text-gray-600">
+                <input
+                  type="checkbox"
+                  checked={accepted}
+                  onChange={(e) => {
+                    setAccepted(e.target.checked);
+                    setFieldErrors((prev) => ({ ...prev, acceptedPrivacy: undefined }));
+                  }}
+                  className="mt-0.5 h-4 w-4 accent-indigo-600"
+                />
+                <span>
+                  Li e aceito o{" "}
+                  <a
+                    href="/privacy"
+                    target="_blank"
+                    className="text-indigo-600 hover:text-indigo-700 font-medium underline"
+                  >
+                    aviso de privacidade
+                  </a>
+                </span>
+              </label>
+              {fieldErrors.acceptedPrivacy && (
+                <p className={fieldErrorClass}>{fieldErrors.acceptedPrivacy}</p>
+              )}
+            </div>
 
             {serverError && (
               <div className="flex items-center gap-2 text-sm text-red-600 bg-red-50 border border-red-100 rounded-xl px-3.5 py-2.5">

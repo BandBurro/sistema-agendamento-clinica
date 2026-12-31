@@ -3,11 +3,12 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { TimeOffTab } from "../admin/ClinicSettings";
 
-/** Days off for reception, who cannot open the admin screen. */
+/** Days off for reception, who cannot open the admin screen, and for professionals to see theirs. */
 export default async function TimeOffPage() {
   const session = await auth();
   if (!session?.user) redirect("/login");
-  if (!["ADMIN", "RECEPTIONIST"].includes(session.user.role)) redirect("/dashboard");
+  if (!["ADMIN", "RECEPTIONIST", "DENTIST"].includes(session.user.role)) redirect("/dashboard");
+  const canChange = session.user.role !== "DENTIST";
   const dentists = await prisma.dentist.findMany({
     where: { user: { active: true } },
     select: { id: true, user: { select: { name: true } } },
@@ -16,7 +17,7 @@ export default async function TimeOffPage() {
   return (
     <div className="h-full overflow-y-auto px-4 sm:px-6 py-6 space-y-6">
       <h1 className="text-2xl font-bold text-gray-900">Folgas</h1>
-      <TimeOffTab dentists={dentists} />
+      <TimeOffTab dentists={canChange ? dentists : undefined} />
     </div>
   );
 }

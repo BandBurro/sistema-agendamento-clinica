@@ -7,6 +7,7 @@ import {
   ChartColumn,
   ClipboardList,
   ConciergeBell,
+  History,
   ListPlus,
   MessageCircle,
   Plus,
@@ -66,9 +67,10 @@ const navLinks: NavLink[] = [
     roles: ["ADMIN", "RECEPTIONIST"],
     icon: MessageCircle,
   },
-  { href: "/time-off", label: "Folgas", roles: ["RECEPTIONIST"], icon: CalendarOff },
+  { href: "/time-off", label: "Folgas", roles: ["RECEPTIONIST", "DENTIST"], icon: CalendarOff },
   { href: "/portal", label: "Meus Agendamentos", roles: ["PATIENT"], icon: ClipboardList },
   { href: "/reports", label: "Relatórios", roles: ["ADMIN"], icon: ChartColumn },
+  { href: "/history", label: "Histórico", roles: ["ADMIN"], icon: History },
   { href: "/admin", label: "Administração", short: "Admin", roles: ["ADMIN"], icon: Settings },
 ];
 
