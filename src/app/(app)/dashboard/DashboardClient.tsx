@@ -104,8 +104,8 @@ export function DashboardClient({ role, dentists, stats }: Props) {
           : {
               ...a,
               date: date as unknown as Date,
-              startTime: new Date(`1970-01-01T${startTime}:00`) as unknown as Date,
-              endTime: new Date(`1970-01-01T${endTime}:00`) as unknown as Date,
+              startTime: new Date(`1970-01-01T${startTime}:00Z`) as unknown as Date,
+              endTime: new Date(`1970-01-01T${endTime}:00Z`) as unknown as Date,
             }
       )
     );

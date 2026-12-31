@@ -179,6 +179,10 @@ export const findSlotsInputSchema = z
     professionalId: idSchema.optional(),
     from: localDateSchema,
     to: localDateSchema,
+    /** Only slots starting at or after this time of day. */
+    startsFrom: localTimeSchema.optional(),
+    /** Only slots starting before this time of day. */
+    startsBefore: localTimeSchema.optional(),
     limit: z.number().int().min(1).max(50).default(10),
   })
   .refine((value) => value.from <= value.to, {

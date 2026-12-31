@@ -19,6 +19,15 @@ export function utcDateToLocal(date: Date | string): Date {
   return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
 }
 
+/**
+ * Converts a time-only value (as stored/returned by Prisma @db.Time) into a
+ * local-time Date with the same wall clock, for date-fns and getHours().
+ */
+export function utcTimeToLocal(time: Date | string): Date {
+  const t = new Date(time);
+  return new Date(1970, 0, 1, t.getUTCHours(), t.getUTCMinutes());
+}
+
 export function getAppointmentDateTime(
   date: Date | string,
   startTime: Date | string,
@@ -29,7 +38,7 @@ export function getAppointmentDateTime(
     d.getUTCFullYear(),
     d.getUTCMonth(),
     d.getUTCDate(),
-    t.getHours(),
-    t.getMinutes(),
+    t.getUTCHours(),
+    t.getUTCMinutes(),
   );
 }

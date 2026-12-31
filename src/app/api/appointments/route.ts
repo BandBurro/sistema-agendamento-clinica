@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { timeToDb } from "@/lib/clinic-time";
 import { requireAuth } from "@/lib/auth-helpers";
 
 const APPOINTMENT_INCLUDE = {
@@ -92,8 +93,8 @@ export async function POST(req: NextRequest) {
         patientId,
         dentistId,
         date: new Date(date),
-        startTime: new Date(`1970-01-01T${startTime}:00`),
-        endTime: new Date(`1970-01-01T${endTime}:00`),
+        startTime: timeToDb(startTime),
+        endTime: timeToDb(endTime),
         notes,
         status: "REQUESTED",
       },
