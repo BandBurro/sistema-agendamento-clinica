@@ -8,7 +8,7 @@ import { phoneVariants } from "@/lib/phone";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import type { AppointmentStatus, Prisma } from "@/generated/prisma/client";
-import { addDays, clinicNow, dateToDb } from "@/lib/clinic-time";
+import { addDays, clinicNow, dateToDb, toInstant } from "@/lib/clinic-time";
 import { prisma } from "@/lib/prisma";
 import { utcDateToLocal, utcTimeToLocal } from "@/lib/time";
 import type { AppointmentWithRelations } from "@/types";
@@ -143,8 +143,8 @@ export async function queueReminders(
   const unread = new Set(paused.flatMap((c) => phoneVariants(c.phone)));
   const canAnswer = (phone: string) =>
     askAttendance && !phoneVariants(phone).some((variant) => unread.has(variant));
-  // "Amanhã" stops being true at the clinic's midnight (UTC-3)
-  const expiresAt = new Date(`${date}T03:00:00Z`);
+  // "Amanhã" stops being true at the clinic's midnight
+  const expiresAt = toInstant(date, "00:00");
   const { count } = await prisma.notification.createMany({
     data: appointments.map((a) => ({
       appointmentId: a.id,

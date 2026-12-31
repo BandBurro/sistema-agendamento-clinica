@@ -61,7 +61,7 @@ Routes call `deliverNotifications` inside `after()`, so an unreachable Evolution
 
 ### WhatsApp Assistant
 
-`src/modules/assistant/` books appointments over WhatsApp with an AI model. The model provider is not fixed: `llm.ts` is the only file that calls it, configured by `ASSISTANT_LLM_*`. It reaches scheduling only through `SchedulingPort` (`contract.ts`), implemented in `src/connectors/internal.ts`. Entry point: `POST /api/webhooks/whatsapp`. Design and current status: `docs/assistant-design.md`.
+`src/modules/assistant/` books appointments over WhatsApp with an AI model. The model provider is not fixed: `llm.ts` is the only file that calls it, configured by `ASSISTANT_LLM_*`. It reaches scheduling only through `SchedulingPort` (`contract.ts`), implemented in `src/connectors/internal.ts`. With `SCHEDULING_API_URL` set, `src/connectors/rest.ts` uses a customer's own system instead (Package B); `/api/v1` serves the same contract and receives signed events. Entry point: `POST /api/webhooks/whatsapp`. Design and current status: `docs/assistant-design.md`.
 
 Appointment dates and times are stored as the clinic's wall clock in UTC fields. Write them with `src/lib/clinic-time.ts` and display them with `src/lib/time.ts`; never use `new Date(startTime).getHours()` directly.
 
@@ -117,6 +117,7 @@ EVOLUTION_API_KEY=
 EVOLUTION_INSTANCE=  # defaults to "clinica"
 ERROR_WEBHOOK_URL= # optional, announces server errors
 CRON_SECRET=      # reminders are refused in production without it
+SCHEDULING_API_URL= # Package B only, see .env.example
 SMTP_URL=         # with EMAIL_FROM; production refuses online sign-up without both
 EMAIL_FROM=
 ```

@@ -1,7 +1,7 @@
 /**
  * Clinic-local dates and times as plain strings: "YYYY-MM-DD" and "HH:mm".
  */
-export const CLINIC_TIMEZONE = "America/Sao_Paulo";
+export const CLINIC_TIMEZONE = process.env.NEXT_PUBLIC_CLINIC_TIMEZONE || "America/Sao_Paulo";
 
 const WEEKDAYS = [
   "SUNDAY",
@@ -32,6 +32,14 @@ export function clinicNow(now: Date, timeZone = CLINIC_TIMEZONE): { date: string
     date: `${parts.year}-${parts.month}-${parts.day}`,
     time: `${parts.hour}:${parts.minute}`,
   };
+}
+
+/** The instant a clinic date and time stand for. */
+export function toInstant(date: string, time: string): Date {
+  const asUtc = Date.parse(`${date}T${time}:00Z`);
+  // How far the clinic's clock is from UTC around then
+  const there = clinicNow(new Date(asUtc));
+  return new Date(2 * asUtc - Date.parse(`${there.date}T${there.time}:00Z`));
 }
 
 /** Today's date at the clinic, "YYYY-MM-DD". */
