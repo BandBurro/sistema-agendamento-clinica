@@ -73,6 +73,7 @@ export const updateUserSchema = z.object({
 
 export const updateDentistSchema = z.object({
   specialty: required("Especialidade").optional(),
+  room: optionalText.optional(),
   workingHours: z
     .array(
       z

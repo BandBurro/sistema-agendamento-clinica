@@ -5,6 +5,7 @@ import {
   CalendarDays,
   CalendarOff,
   ClipboardList,
+  ConciergeBell,
   MessageCircle,
   Plus,
   Settings,
@@ -42,6 +43,13 @@ const navLinks: NavLink[] = [
     roles: ["ADMIN", "RECEPTIONIST", "DENTIST"],
     icon: CalendarDays,
   },
+  {
+    href: "/front-desk",
+    label: "Fila do dia",
+    short: "Fila",
+    roles: ["ADMIN", "RECEPTIONIST", "DENTIST"],
+    icon: ConciergeBell,
+  },
   { href: "/kanban", label: "Kanban", roles: ["ADMIN", "RECEPTIONIST"], icon: SquareKanban },
   {
     href: "/patients",
@@ -61,7 +69,7 @@ const navLinks: NavLink[] = [
 ];
 
 const tabClass =
-  "flex-1 min-w-0 min-h-14 flex flex-col items-center justify-center gap-1 text-[11px] font-medium";
+  "flex-1 min-w-16 min-h-14 flex flex-col items-center justify-center gap-1 text-[11px] font-medium";
 
 export function Sidebar({ role }: Props) {
   const pathname = usePathname();
@@ -129,7 +137,7 @@ export function Sidebar({ role }: Props) {
       </aside>
 
       {links.length > 1 && (
-        <nav className="md:hidden shrink-0 flex border-t border-gray-200 bg-white pb-[env(safe-area-inset-bottom)]">
+        <nav className="md:hidden shrink-0 flex overflow-x-auto border-t border-gray-200 bg-white pb-[env(safe-area-inset-bottom)]">
           {links.map((link) => {
             const active = pathname.startsWith(link.href);
             return (

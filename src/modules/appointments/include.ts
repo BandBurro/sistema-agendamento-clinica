@@ -11,6 +11,7 @@ export const APPOINTMENT_INCLUDE = {
     select: {
       id: true,
       specialty: true,
+      room: true,
       user: { select: { id: true, name: true, email: true } },
     },
   },

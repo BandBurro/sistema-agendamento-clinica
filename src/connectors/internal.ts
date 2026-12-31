@@ -418,6 +418,8 @@ export function createInternalConnector(options: InternalConnectorOptions): Sche
               startTime: timeToDb(input.start),
               endTime: timeToDb(input.end),
               attendanceConfirmedAt: null,
+              arrivedAt: null,
+              calledAt: null,
               ...(options.booking === "pending" && { status: "REQUESTED" }),
             },
             include: APPOINTMENT_INCLUDE,
