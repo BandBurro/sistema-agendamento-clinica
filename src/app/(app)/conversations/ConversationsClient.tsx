@@ -11,7 +11,7 @@ type Conversation = NonNullable<Awaited<ReturnType<typeof readConversation>>>;
 
 const HANDLED_BY = {
   assistant: { label: "Assistente", style: "bg-gray-100 text-gray-600" },
-  staff: { label: "Com a equipe", style: "bg-yellow-100 text-yellow-800" },
+  staff: { label: "Com a equipe", style: "bg-requested-tint text-requested-ink" },
   stopped: { label: "Paciente pediu para parar", style: "bg-gray-100 text-gray-600" },
 };
 const REFRESH_MS = 20_000;

@@ -7,7 +7,7 @@ import { errorMessage } from "@/lib/api-error";
 import { utcDateToLocal, utcTimeToLocal } from "@/lib/time";
 
 const INPUT =
-  "w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500";
+  "w-full px-3 py-2 border border-control rounded-lg text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500";
 const BUTTON =
   "bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors";
 const REMOVE = "text-xs text-gray-500 hover:text-red-700 underline transition-colors";

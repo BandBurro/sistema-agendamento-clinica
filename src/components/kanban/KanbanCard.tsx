@@ -6,7 +6,7 @@ import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import type { AppointmentWithRelations } from "@/types";
 import { utcDateToLocal, utcTimeToLocal } from "@/lib/time";
-import type { AppointmentStatus } from "@/generated/prisma/client";
+import { STATUS_STYLES } from "@/types";
 
 interface Props {
   appointment: AppointmentWithRelations;
@@ -14,14 +14,6 @@ interface Props {
   isDragging?: boolean;
   isPast?: boolean;
 }
-
-const STATUS_BORDER: Record<AppointmentStatus, string> = {
-  REQUESTED:   "border-l-yellow-400",
-  SCHEDULED:   "border-l-blue-400",
-  IN_PROGRESS: "border-l-purple-500",
-  COMPLETED:   "border-l-green-500",
-  CANCELLED:   "border-l-red-300",
-};
 
 export function KanbanCard({ appointment, onClick, isDragging = false, isPast = false }: Props) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging: isSortableDragging } =
@@ -39,11 +31,11 @@ export function KanbanCard({ appointment, onClick, isDragging = false, isPast = 
       style={style}
       {...attributes}
       {...listeners}
-      className={`bg-white rounded-xl border border-gray-200 border-l-[3px] ${STATUS_BORDER[appointment.status]} p-3.5 cursor-grab active:cursor-grabbing select-none transition-all duration-150 ${
+      className={`bg-white rounded-xl border border-gray-200 border-l-[3px] ${STATUS_STYLES[appointment.status].edge} p-3.5 cursor-grab active:cursor-grabbing select-none transition-all duration-150 ${
         isDragging
           ? "shadow-2xl rotate-2 scale-105 border-gray-300"
-          : "shadow-sm hover:shadow-lg hover:scale-[1.02] hover:border-gray-300 active:scale-[0.99] active:shadow-md"
-      } ${isPast ? "opacity-50 grayscale" : ""}`}
+          : "hover:border-gray-300"
+      } ${isPast ? "opacity-65" : ""}`}
       onClick={(e) => {
         if (!isSortableDragging) {
           e.stopPropagation();

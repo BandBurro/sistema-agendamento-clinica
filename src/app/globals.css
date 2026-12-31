@@ -4,6 +4,58 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* "Consultório calmo". Tailwind's indigo is the brand color and its gray is warm,
+   so existing classes follow the palette. Appointment statuses have their own names. */
+@theme static {
+  --color-indigo-50: #f0f7f5;
+  --color-indigo-100: #e1f0ed;
+  --color-indigo-200: #bfddd8;
+  --color-indigo-300: #8fc1ba;
+  --color-indigo-400: #4f9a94;
+  --color-indigo-500: #1f7a75;
+  --color-indigo-600: #0e5a57;
+  --color-indigo-700: #0a4644;
+  --color-indigo-800: #083937;
+  --color-indigo-900: #062c2a;
+
+  --color-gray-50: #f7f8f5;
+  --color-gray-100: #eef0ec;
+  --color-gray-200: #dde1db;
+  --color-gray-300: #c3c9c2;
+  --color-gray-400: #66716c;
+  --color-gray-500: #5f6a65;
+  --color-gray-600: #4a5551;
+  --color-gray-700: #35403c;
+  --color-gray-800: #232e2b;
+  --color-gray-900: #16211f;
+  --color-control: #7c8782;
+  --color-red-600: #b42318;
+
+  --color-requested: #b45309;
+  --color-requested-tint: #fef3c7;
+  --color-requested-ink: #78350f;
+  --color-scheduled: #2563eb;
+  --color-scheduled-tint: #dbeafe;
+  --color-scheduled-ink: #1e3a8a;
+  --color-in-progress: #7c3aed;
+  --color-in-progress-tint: #ede9fe;
+  --color-in-progress-ink: #4c1d95;
+  --color-completed: #15803d;
+  --color-completed-tint: #dcfce7;
+  --color-completed-ink: #14532d;
+  --color-cancelled: #6b7671;
+  --color-cancelled-tint: #eceeea;
+  --color-cancelled-ink: #4a5551;
+
+  /* 6px blocks, 8px controls, 12px cards. Cards are flat; only overlays cast a shadow. */
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 8px;
+  --radius-2xl: 12px;
+  --shadow-sm: 0 0 #0000;
+  --shadow-md: 0 0 #0000;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -39,37 +91,29 @@
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
   --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-body {
-  font-family: var(--font-inter), system-ui, sans-serif;
-}
-
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --background: #f7f8f5;
+  --foreground: #16211f;
+  --card: #ffffff;
+  --card-foreground: #16211f;
+  --popover: #ffffff;
+  --popover-foreground: #16211f;
+  --primary: #0e5a57;
+  --primary-foreground: #ffffff;
+  --secondary: #eef0ec;
+  --secondary-foreground: #16211f;
+  --muted: #eef0ec;
+  --muted-foreground: #5f6a65;
+  --accent: #e1f0ed;
+  --accent-foreground: #0a4644;
+  --destructive: #b42318;
+  --border: #dde1db;
+  --input: #7c8782;
+  --ring: #1f7a75;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -86,39 +130,6 @@ body {
   --sidebar-ring: oklch(0.708 0 0);
 }
 
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
-}
 
 @layer base {
   * {

@@ -7,8 +7,8 @@ import { ptBR } from "date-fns/locale";
 import { toast } from "sonner";
 import { utcDateToLocal, utcTimeToLocal } from "@/lib/time";
 import { DatePicker } from "@/components/ui/DatePicker";
-import { StatusBadge } from "@/components/ui/StatusBadge";
-import { STATUS_LABELS, VALID_TRANSITIONS } from "@/types";
+import { StatusBadge, StatusIcon } from "@/components/ui/StatusBadge";
+import { STATUS_LABELS, STATUS_STYLES, VALID_TRANSITIONS } from "@/types";
 import type { AppointmentWithRelations } from "@/types";
 import type { AppointmentStatus } from "@/generated/prisma/client";
 
@@ -29,14 +29,6 @@ function toDateString(date: Date | string) {
   const d = new Date(date);
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
 }
-
-const STATUS_BUTTON: Record<AppointmentStatus, string> = {
-  REQUESTED:   "bg-amber-50  hover:bg-amber-100  text-amber-800  border-amber-200",
-  SCHEDULED:   "bg-blue-50   hover:bg-blue-100   text-blue-800   border-blue-200",
-  IN_PROGRESS: "bg-purple-50 hover:bg-purple-100 text-purple-800 border-purple-200",
-  COMPLETED:   "bg-green-50  hover:bg-green-100  text-green-800  border-green-200",
-  CANCELLED:   "bg-gray-100  hover:bg-gray-200   text-gray-600   border-gray-200",
-};
 
 export function AppointmentDetailPanel({
   appointment,
@@ -104,15 +96,15 @@ export function AppointmentDetailPanel({
   }
 
   const inputClass =
-    "w-full px-2.5 py-2 border border-gray-200 rounded-md text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white";
+    "w-full px-2.5 py-2 border border-control rounded-md text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white";
 
   return (
-    <div className="w-80 shrink-0 border-l border-gray-300 bg-white flex flex-col overflow-hidden">
+    <div className="w-full h-full border-l border-gray-200 bg-white flex flex-col overflow-hidden">
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200 shrink-0">
         <div>
           <h3 className="text-sm font-semibold text-gray-900">Detalhes do Agendamento</h3>
-          <p className="text-xs text-gray-400 mt-0.5 capitalize">
+          <p className="text-xs text-gray-400 mt-0.5 inline-block first-letter:uppercase">
             {format(utcDateToLocal(appointment.date), "EEEE, d 'de' MMMM", { locale: ptBR })}
           </p>
         </div>
@@ -129,18 +121,18 @@ export function AppointmentDetailPanel({
         {/* Main info */}
         <div className="space-y-2">
           <div>
-            <p className="text-xs text-gray-400 uppercase tracking-wide mb-0.5">Paciente</p>
+            <p className="text-xs text-gray-400 mb-0.5">Paciente</p>
             <p className="text-sm font-semibold text-gray-900">{appointment.patient.user.name}</p>
             <p className="text-xs text-gray-400">{appointment.patient.user.email}</p>
           </div>
 
           <div className="grid grid-cols-2 gap-2 pt-1">
             <div>
-              <p className="text-xs text-gray-400 uppercase tracking-wide mb-0.5">Dentista</p>
+              <p className="text-xs text-gray-400 mb-0.5">Dentista</p>
               <p className="text-sm font-medium text-gray-800">{appointment.dentist.user.name}</p>
             </div>
             <div>
-              <p className="text-xs text-gray-400 uppercase tracking-wide mb-0.5">Horário</p>
+              <p className="text-xs text-gray-400 mb-0.5">Horário</p>
               <p className="text-sm font-medium text-gray-800">
                 {format(utcTimeToLocal(appointment.startTime), "HH:mm")}
                 {" – "}
@@ -150,7 +142,7 @@ export function AppointmentDetailPanel({
           </div>
 
           <div>
-            <p className="text-xs text-gray-400 uppercase tracking-wide mb-1">Status</p>
+            <p className="text-xs text-gray-400 mb-1">Status</p>
             <StatusBadge status={appointment.status} />
             {appointment.attendanceConfirmedAt && (
               <p className="text-xs text-green-700 mt-1">Presença confirmada pelo paciente</p>
@@ -163,7 +155,7 @@ export function AppointmentDetailPanel({
 
         {appointment.service && (
           <div>
-            <p className="text-xs text-gray-400 uppercase tracking-wide mb-0.5">Serviço</p>
+            <p className="text-xs text-gray-400 mb-0.5">Serviço</p>
             <p className="text-sm font-medium text-gray-800">{appointment.service.name}</p>
           </div>
         )}
@@ -171,7 +163,7 @@ export function AppointmentDetailPanel({
         {/* Notes */}
         {appointment.notes && (
           <div>
-            <p className="text-xs text-gray-400 uppercase tracking-wide mb-1">Observações</p>
+            <p className="text-xs text-gray-400 mb-1">Observações</p>
             <p className="text-sm text-gray-700 bg-gray-50 rounded-md px-3 py-2">{appointment.notes}</p>
           </div>
         )}
@@ -183,18 +175,16 @@ export function AppointmentDetailPanel({
         {/* Status change */}
         {canChangeStatus && validNext.length > 0 && (
           <div>
-            <p className="text-xs text-gray-400 uppercase tracking-wide mb-2">Mover para</p>
+            <p className="text-xs text-gray-400 mb-2">Mover para</p>
             <div className="space-y-1.5">
               {validNext.map((s) => (
                 <button
                   key={s}
                   onClick={() => updateStatus(s)}
                   disabled={loading}
-                  className={`w-full flex items-center gap-2 px-3 py-2 rounded-md border text-sm font-medium transition-colors disabled:opacity-50 ${STATUS_BUTTON[s]}`}
+                  className={`w-full flex items-center gap-2 px-3 py-2 rounded-md border text-sm font-medium transition-colors disabled:opacity-50 hover:brightness-95 ${STATUS_STYLES[s].soft}`}
                 >
-                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                  </svg>
+                  <StatusIcon status={s} />
                   {STATUS_LABELS[s]}
                 </button>
               ))}
@@ -214,7 +204,7 @@ export function AppointmentDetailPanel({
               </button>
             ) : (
               <form onSubmit={handleReschedule} className="space-y-2.5 bg-gray-50 rounded-md p-3 border border-gray-200">
-                <p className="text-xs text-gray-400 uppercase tracking-wide">Reagendar</p>
+                <p className="text-xs text-gray-400">Reagendar</p>
                 <div>
                   <label className="block text-xs text-gray-600 mb-1">Data</label>
                   <DatePicker value={rescheduleDate} onChange={setRescheduleDate} required minDate={clinicToday()} />

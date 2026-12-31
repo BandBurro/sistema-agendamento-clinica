@@ -48,20 +48,41 @@ export interface PatientWithUser {
   user: { id: string; name: string; email: string | null };
 }
 
-export const STATUS_COLORS: Record<AppointmentStatus, string> = {
-  REQUESTED: "bg-yellow-100 text-yellow-800 border-yellow-300",
-  SCHEDULED: "bg-blue-100 text-blue-800 border-blue-300",
-  IN_PROGRESS: "bg-purple-100 text-purple-800 border-purple-300",
-  COMPLETED: "bg-green-100 text-green-800 border-green-300",
-  CANCELLED: "bg-red-100 text-red-800 border-red-300",
-};
-
-export const STATUS_BG_SOLID: Record<AppointmentStatus, string> = {
-  REQUESTED: "bg-yellow-400",
-  SCHEDULED: "bg-blue-500",
-  IN_PROGRESS: "bg-purple-500",
-  COMPLETED: "bg-green-500",
-  CANCELLED: "bg-red-400",
+/** The one place that says how a status looks. The colors are in app/globals.css. */
+export const STATUS_STYLES: Record<
+  AppointmentStatus,
+  { soft: string; solid: string; edge: string; color: string }
+> = {
+  REQUESTED: {
+    soft: "bg-requested-tint text-requested-ink border-requested/50 border-dashed",
+    solid: "bg-requested",
+    edge: "border-l-requested",
+    color: "var(--color-requested)",
+  },
+  SCHEDULED: {
+    soft: "bg-scheduled-tint text-scheduled-ink border-scheduled/30",
+    solid: "bg-scheduled",
+    edge: "border-l-scheduled",
+    color: "var(--color-scheduled)",
+  },
+  IN_PROGRESS: {
+    soft: "bg-in-progress-tint text-in-progress-ink border-in-progress/30",
+    solid: "bg-in-progress",
+    edge: "border-l-in-progress",
+    color: "var(--color-in-progress)",
+  },
+  COMPLETED: {
+    soft: "bg-completed-tint text-completed-ink border-completed/30",
+    solid: "bg-completed",
+    edge: "border-l-completed",
+    color: "var(--color-completed)",
+  },
+  CANCELLED: {
+    soft: "bg-cancelled-tint text-cancelled-ink border-cancelled/30",
+    solid: "bg-cancelled",
+    edge: "border-l-cancelled",
+    color: "var(--color-cancelled)",
+  },
 };
 
 export const STATUS_LABELS: Record<AppointmentStatus, string> = {

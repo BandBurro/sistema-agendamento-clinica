@@ -8,8 +8,8 @@ import { toast } from "sonner";
 import { utcDateToLocal, utcTimeToLocal } from "@/lib/time";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { StatusBadge } from "@/components/ui/StatusBadge";
-import { STATUS_LABELS, VALID_TRANSITIONS } from "@/types";
+import { StatusBadge, StatusIcon } from "@/components/ui/StatusBadge";
+import { STATUS_LABELS, STATUS_STYLES, VALID_TRANSITIONS } from "@/types";
 import type { AppointmentWithRelations } from "@/types";
 import type { AppointmentStatus } from "@/generated/prisma/client";
 
@@ -30,14 +30,6 @@ function toDateString(date: Date | string) {
   const d = new Date(date);
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
 }
-
-const STATUS_GRADIENT: Record<AppointmentStatus, string> = {
-  REQUESTED:   "from-yellow-400 to-amber-500 shadow-amber-200",
-  SCHEDULED:   "from-blue-500 to-blue-700 shadow-blue-200",
-  IN_PROGRESS: "from-purple-500 to-purple-700 shadow-purple-200",
-  COMPLETED:   "from-green-500 to-emerald-600 shadow-green-200",
-  CANCELLED:   "from-red-400 to-red-600 shadow-red-200",
-};
 
 export function AppointmentModal({
   appointment,
@@ -108,7 +100,7 @@ export function AppointmentModal({
   }
 
   const inputClass =
-    "w-full px-3 py-2 border border-gray-200 rounded-xl text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-gray-50 hover:bg-white hover:border-gray-300 transition-all duration-150";
+    "w-full px-3 py-2 border border-control rounded-xl text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-gray-50 hover:bg-white hover:border-gray-600 transition-all duration-150";
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
@@ -119,7 +111,7 @@ export function AppointmentModal({
             <DialogTitle className="font-semibold text-gray-900 text-lg">
               Detalhes do Agendamento
             </DialogTitle>
-            <DialogDescription className="text-sm text-gray-400 mt-0.5 capitalize">
+            <DialogDescription className="text-sm text-gray-400 mt-0.5 inline-block first-letter:uppercase">
               {format(utcDateToLocal(appointment.date), "EEEE, d 'de' MMMM 'de' yyyy", { locale: ptBR })}
             </DialogDescription>
           </div>
@@ -135,29 +127,29 @@ export function AppointmentModal({
           {/* Info grid */}
           <div className="grid grid-cols-2 gap-4 text-sm">
             <div className="bg-gray-50 rounded-xl p-3">
-              <p className="text-gray-400 text-xs uppercase tracking-wide mb-1">Paciente</p>
+              <p className="text-gray-400 text-xs mb-1">Paciente</p>
               <p className="font-semibold text-gray-900">{appointment.patient.user.name}</p>
             </div>
             <div className="bg-gray-50 rounded-xl p-3">
-              <p className="text-gray-400 text-xs uppercase tracking-wide mb-1">Dentista</p>
+              <p className="text-gray-400 text-xs mb-1">Dentista</p>
               <p className="font-semibold text-gray-900">{appointment.dentist.user.name}</p>
             </div>
             <div className="bg-gray-50 rounded-xl p-3">
-              <p className="text-gray-400 text-xs uppercase tracking-wide mb-1">Horário</p>
+              <p className="text-gray-400 text-xs mb-1">Horário</p>
               <p className="font-semibold text-gray-900">
                 {format(utcTimeToLocal(appointment.startTime), "HH:mm")} –{" "}
                 {format(utcTimeToLocal(appointment.endTime), "HH:mm")}
               </p>
             </div>
             <div className="bg-gray-50 rounded-xl p-3">
-              <p className="text-gray-400 text-xs uppercase tracking-wide mb-1">Status</p>
+              <p className="text-gray-400 text-xs mb-1">Status</p>
               <StatusBadge status={appointment.status} />
             </div>
           </div>
 
           {appointment.notes && (
             <div className="text-sm">
-              <p className="text-gray-400 text-xs uppercase tracking-wide mb-1.5">Observações</p>
+              <p className="text-gray-400 text-xs mb-1.5">Observações</p>
               <p className="text-gray-700 bg-gray-50 rounded-xl p-3 text-sm">{appointment.notes}</p>
             </div>
           )}
@@ -169,16 +161,17 @@ export function AppointmentModal({
           {/* Status transitions */}
           {canChangeStatus && validNext.length > 0 && (
             <div>
-              <p className="text-gray-400 text-xs uppercase tracking-wide mb-2.5">Atualizar Status</p>
+              <p className="text-gray-400 text-xs mb-2.5">Atualizar Status</p>
               <div className="flex flex-wrap gap-2">
                 {validNext.map((s) => (
                   <button
                     key={s}
                     onClick={() => updateStatus(s)}
                     disabled={loading}
-                    className={`px-3.5 py-1.5 text-sm font-medium rounded-xl text-white bg-gradient-to-r ${STATUS_GRADIENT[s]} shadow-sm hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 active:shadow-sm disabled:opacity-50 transition-all duration-150`}
+                    className={`inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-lg border hover:brightness-95 disabled:opacity-50 ${STATUS_STYLES[s].soft}`}
                   >
-                    → {STATUS_LABELS[s]}
+                    <StatusIcon status={s} />
+                    {STATUS_LABELS[s]}
                   </button>
                 ))}
               </div>
@@ -197,7 +190,7 @@ export function AppointmentModal({
                 </button>
               ) : (
                 <form onSubmit={handleReschedule} className="space-y-3 bg-gray-50 rounded-2xl p-4 border border-gray-200">
-                  <p className="text-gray-400 text-xs uppercase tracking-wide">Reagendar</p>
+                  <p className="text-gray-400 text-xs">Reagendar</p>
                   <div>
                     <label className="block text-xs text-gray-600 mb-1">Data</label>
                     <DatePicker value={rescheduleDate} onChange={setRescheduleDate} required minDate={clinicToday()} />
@@ -223,7 +216,7 @@ export function AppointmentModal({
                     <button
                       type="submit"
                       disabled={loading}
-                      className="flex-1 bg-gradient-to-r from-indigo-500 to-indigo-700 hover:from-indigo-600 hover:to-indigo-800 disabled:from-indigo-300 disabled:to-indigo-400 text-white text-sm font-medium py-2 rounded-xl transition-all duration-150 shadow-sm hover:shadow-md hover:-translate-y-0.5 active:translate-y-0"
+                      className="flex-1 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-300 text-white text-sm font-medium py-2 rounded-lg transition-colors"
                     >
                       {loading ? "Salvando..." : "Confirmar"}
                     </button>

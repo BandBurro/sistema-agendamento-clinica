@@ -142,11 +142,11 @@ export function AdminClient() {
   };
 
   return (
-    <div className="h-full overflow-y-auto px-6 py-6 space-y-6">
+    <div className="h-full overflow-y-auto px-4 sm:px-6 py-6 space-y-6">
       <h1 className="text-2xl font-bold text-gray-900">Administração</h1>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         <StatCard label="Total" value={stats.total} />
         <StatCard label="Ativos" value={stats.active} />
         {(["ADMIN", "DENTIST", "RECEPTIONIST", "PATIENT"] as Role[]).map((r) => (
@@ -192,7 +192,7 @@ export function AdminClient() {
                   value={userForm.name}
                   onChange={(e) => setUserForm((f) => ({ ...f, name: e.target.value }))}
                   required
-                  className="px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="px-3 py-2 border border-control rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
                 <input
                   type="email"
@@ -200,7 +200,7 @@ export function AdminClient() {
                   value={userForm.email}
                   onChange={(e) => setUserForm((f) => ({ ...f, email: e.target.value }))}
                   required
-                  className="px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="px-3 py-2 border border-control rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
                 <input
                   type="password"
@@ -209,12 +209,12 @@ export function AdminClient() {
                   onChange={(e) => setUserForm((f) => ({ ...f, password: e.target.value }))}
                   required
                   minLength={8}
-                  className="px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="px-3 py-2 border border-control rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
                 <select
                   value={userForm.role}
                   onChange={(e) => setUserForm((f) => ({ ...f, role: e.target.value as Role }))}
-                  className="px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
+                  className="px-3 py-2 border border-control rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
                 >
                   {(["ADMIN", "DENTIST", "RECEPTIONIST"] as Role[]).map((r) => (
                     <option key={r} value={r}>{ROLE_LABELS[r]}</option>
@@ -240,7 +240,7 @@ export function AdminClient() {
                 <thead>
                   <tr className="border-b border-gray-200">
                     {["Nome", "Email", "Perfil", "Status", "Ações"].map((h) => (
-                      <th key={h} className="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase tracking-wide">{h}</th>
+                      <th key={h} className="text-left px-6 py-3 text-xs font-medium text-gray-500">{h}</th>
                     ))}
                   </tr>
                 </thead>
@@ -393,7 +393,7 @@ function DentistRow({
         <input
           value={data.specialty}
           onChange={(e) => onChangeEditing({ ...data, specialty: e.target.value })}
-          className="px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full max-w-sm"
+          className="px-3 py-2 border border-control rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full max-w-sm"
         />
       </div>
 
@@ -422,14 +422,14 @@ function DentistRow({
                       type="time"
                       value={wh!.start}
                       onChange={(e) => updateHour(day, "start", e.target.value)}
-                      className="px-2 py-1 border border-gray-300 rounded-md text-xs text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="px-2 py-1 border border-control rounded-md text-xs text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     />
                     <span className="text-xs text-gray-400">até</span>
                     <input
                       type="time"
                       value={wh!.end}
                       onChange={(e) => updateHour(day, "end", e.target.value)}
-                      className="px-2 py-1 border border-gray-300 rounded-md text-xs text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="px-2 py-1 border border-control rounded-md text-xs text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     />
                   </>
                 )}

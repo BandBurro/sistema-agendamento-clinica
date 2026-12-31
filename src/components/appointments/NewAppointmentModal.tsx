@@ -110,7 +110,7 @@ export function NewAppointmentModal({ dentists, prefill, onClose, onCreated }: P
               value={patientId}
               onChange={(e) => setPatientId(e.target.value)}
               required
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
+              className="w-full px-3 py-2 border border-control rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
             >
               <option value="">Selecione um paciente</option>
               {patients.map((p) => (
@@ -125,7 +125,7 @@ export function NewAppointmentModal({ dentists, prefill, onClose, onCreated }: P
               value={dentistId}
               onChange={(e) => setDentistId(e.target.value)}
               required
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
+              className="w-full px-3 py-2 border border-control rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
             >
               {dentists.map((d) => (
                 <option key={d.id} value={d.id}>{d.user.name}</option>
@@ -141,7 +141,7 @@ export function NewAppointmentModal({ dentists, prefill, onClose, onCreated }: P
               <select
                 value={serviceId}
                 onChange={(e) => plan(startTime, e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
+                className="w-full px-3 py-2 border border-control rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
               >
                 <option value="">Nenhum</option>
                 {services.map((s) => (
@@ -166,7 +166,7 @@ export function NewAppointmentModal({ dentists, prefill, onClose, onCreated }: P
                 value={startTime}
                 onChange={(e) => plan(e.target.value, serviceId)}
                 required
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
+                className="w-full px-3 py-2 border border-control rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
               >
                 {TIME_SLOTS.slice(0, -1).map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
@@ -177,7 +177,7 @@ export function NewAppointmentModal({ dentists, prefill, onClose, onCreated }: P
                 value={endTime}
                 onChange={(e) => setEndTime(e.target.value)}
                 required
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
+                className="w-full px-3 py-2 border border-control rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
               >
                 {ends.map((t) => (
                   <option key={t} value={t}>{t}</option>
@@ -194,7 +194,7 @@ export function NewAppointmentModal({ dentists, prefill, onClose, onCreated }: P
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               rows={2}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
+              className="w-full px-3 py-2 border border-control rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
             />
           </div>
 

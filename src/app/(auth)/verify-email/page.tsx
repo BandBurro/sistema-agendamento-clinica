@@ -3,6 +3,7 @@
 import { useEffect, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { Brand } from "@/components/ui/Brand";
 
 type State = "loading" | "success" | "error";
 
@@ -139,12 +140,7 @@ export default function VerifyEmailPage() {
       <div className="w-full max-w-sm">
         {/* Logo */}
         <div className="flex justify-center mb-8">
-          <div className="inline-flex items-center gap-2.5">
-            <div className="w-9 h-9 bg-gradient-to-br from-indigo-500 to-indigo-700 rounded-xl flex items-center justify-center text-white text-sm shadow-md shadow-indigo-200">
-              🦷
-            </div>
-            <span className="font-bold text-gray-900">Clínica Dental</span>
-          </div>
+          <Brand />
         </div>
 
         <Suspense
