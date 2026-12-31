@@ -114,6 +114,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         data: {
           ...(status && { status }),
           ...(moved && { attendanceConfirmedAt: null }),
+          // A visit belongs to a confirmed time
+          ...((moved || status === "REQUESTED") && { arrivedAt: null, calledAt: null }),
           ...(notes !== undefined && { notes }),
           ...(moved && {
             date: dateToDb(place.date),

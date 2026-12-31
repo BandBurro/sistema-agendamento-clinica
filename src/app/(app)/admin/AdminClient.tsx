@@ -22,6 +22,7 @@ interface UserRow {
 interface DentistRow {
   id: string;
   specialty: string;
+  room: string | null;
   workingHours: WorkingHour[];
   user: { id: string; name: string; email: string };
 }
@@ -127,8 +128,8 @@ export function AdminClient() {
   }
 
   async function saveDentist(dentist: DentistRow) {
-    const { specialty, workingHours } = dentist;
-    if (!(await patch(`/api/dentists/${dentist.id}`, { specialty, workingHours }))) return;
+    const { specialty, room, workingHours } = dentist;
+    if (!(await patch(`/api/dentists/${dentist.id}`, { specialty, room, workingHours }))) return;
     setEditingDentist(null);
     fetchDentists();
   }
@@ -352,6 +353,7 @@ function DentistRow({
           </div>
           <p className="text-sm text-gray-600">
             <span className="font-medium">Especialidade:</span> {dentist.specialty}
+            {dentist.room && <> · <span className="font-medium">Sala:</span> {dentist.room}</>}
           </p>
           <div className="flex flex-wrap gap-2">
             {dentist.workingHours.map((wh) => {
@@ -409,6 +411,16 @@ function DentistRow({
           ))}
         </datalist>
       </div>
+
+      <label className="block text-sm font-medium text-gray-700">
+        Sala <span className="text-gray-400 font-normal">(aparece no painel de chamada)</span>
+        <input
+          value={data.room ?? ""}
+          onChange={(e) => onChangeEditing({ ...data, room: e.target.value })}
+          placeholder="Consultório 2"
+          className="block mt-1.5 px-3 py-2 border border-control rounded-lg text-sm font-normal text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full max-w-sm"
+        />
+      </label>
 
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-2">Horários de Atendimento</label>

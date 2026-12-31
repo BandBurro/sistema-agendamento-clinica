@@ -60,6 +60,8 @@ export async function exportPatient(id: string) {
         service: a.service?.name ?? null,
         notes: a.notes,
         attendanceConfirmedAt: a.attendanceConfirmedAt,
+        arrivedAt: a.arrivedAt,
+        calledAt: a.calledAt,
         messages: a.notifications,
       })),
       whatsappMessages: messages,

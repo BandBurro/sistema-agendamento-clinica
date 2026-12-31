@@ -18,6 +18,8 @@ export interface AppointmentWithRelations {
   status: AppointmentStatus;
   notes: string | null;
   attendanceConfirmedAt?: Date | string | null;
+  arrivedAt?: Date | string | null;
+  calledAt?: Date | string | null;
   createdAt: Date;
   updatedAt: Date;
   patient: {
@@ -28,6 +30,7 @@ export interface AppointmentWithRelations {
   dentist: {
     id: string;
     specialty: string;
+    room?: string | null;
     user: { id: string; name: string; email: string | null };
   };
   service?: { id: string; name: string } | null;

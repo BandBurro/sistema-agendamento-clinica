@@ -67,6 +67,8 @@ model Dentist {
   id           String   @id @default(cuid())
   userId       String   @unique
   specialty    String
+  /// Where patients are called to
+  room         String?
   workingHours Json // e.g. [{ day: "MONDAY", start: "08:00", end: "18:00" }]
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
@@ -112,6 +114,10 @@ model Appointment {
   serviceId             String?
   /// When the patient said they will attend. Cleared when the time changes
   attendanceConfirmedAt DateTime?
+  /// When reception checked the patient in. Cleared when the time changes
+  arrivedAt             DateTime?
+  /// When the patient was last called in. Shown on the waiting-room screen
+  calledAt              DateTime?
   createdAt             DateTime          @default(now())
   updatedAt             DateTime          @updatedAt
 

@@ -50,6 +50,10 @@ Sessions are checked against the database on every request (`auth.ts`): deactiva
 
 Status changes trigger WhatsApp notifications via the notification service. The same status-to-color mapping is used across all views (calendar, kanban, day view).
 
+### Front Desk
+
+`src/modules/appointments/visit.ts`: on the day, reception checks a patient in (`arrivedAt`) and reception or the professional calls them (`calledAt`). The status stays `SCHEDULED` until the visit starts. `/front-desk` is the queue; `/call-screen` is for the waiting-room television and shows only a first name and an initial.
+
 ### Notification Service
 
 `src/services/notification.ts` is the single integration point for WhatsApp (Evolution API). Messages to patients go through a queue (the `Notification` table):

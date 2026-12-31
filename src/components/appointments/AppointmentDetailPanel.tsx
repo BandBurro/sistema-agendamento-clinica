@@ -1,6 +1,6 @@
 "use client";
 
-import { clinicToday } from "@/lib/clinic-time";
+import { clinicNow, clinicToday } from "@/lib/clinic-time";
 import { useState } from "react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -146,6 +146,11 @@ export function AppointmentDetailPanel({
           <div>
             <p className="text-xs text-gray-400 mb-1">Status</p>
             <StatusBadge status={appointment.status} />
+            {appointment.arrivedAt && (
+              <p className="text-xs text-green-700 mt-1">
+                Chegou às {clinicNow(new Date(appointment.arrivedAt)).time}
+              </p>
+            )}
             {appointment.attendanceConfirmedAt && (
               <p className="text-xs text-green-700 mt-1">Presença confirmada pelo paciente</p>
             )}
