@@ -7,7 +7,7 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { RequestAppointmentForm } from "./RequestAppointmentForm";
 import type { AppointmentWithRelations } from "@/types";
 import type { AppointmentStatus } from "@/generated/prisma/client";
-import { utcTimeToLocal } from "@/lib/time";
+import { utcTimeToLocal, utcDateToLocal } from "@/lib/time";
 
 interface Props {
   patientId: string;
@@ -169,7 +169,7 @@ function AppointmentCard({
       <div className="flex items-center justify-between gap-4 px-4 py-4 flex-1 min-w-0">
         <div className="space-y-1 min-w-0">
           <p className="font-semibold text-gray-900 text-sm capitalize">
-            {format(new Date(appt.date), "EEEE, d 'de' MMMM", { locale: ptBR })}
+            {format(utcDateToLocal(appt.date), "EEEE, d 'de' MMMM", { locale: ptBR })}
           </p>
           <div className="flex items-center gap-1.5 text-xs text-gray-500">
             <svg className="w-3.5 h-3.5 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">

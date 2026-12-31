@@ -6,6 +6,7 @@ import { ptBR } from "date-fns/locale";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { NewPatientModal } from "@/components/ui/NewPatientModal";
 import type { AppointmentStatus } from "@/generated/prisma/client";
+import { utcDateToLocal } from "@/lib/time";
 
 interface PatientRow {
   id: string;
@@ -151,7 +152,7 @@ export function PatientsClient({ patients: initialPatients }: Props) {
                       {/* Última consulta */}
                       <td className="px-6 py-3 text-gray-500">
                         {lastAppt
-                          ? format(new Date(lastAppt.date), "dd/MM/yyyy", { locale: ptBR })
+                          ? format(utcDateToLocal(lastAppt.date), "dd/MM/yyyy", { locale: ptBR })
                           : "—"}
                       </td>
 
