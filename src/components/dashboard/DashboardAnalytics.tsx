@@ -207,7 +207,7 @@ export function DashboardAnalytics({
             <ResponsiveContainer width="100%" height={56}>
               <AreaChart
                 data={stats?.volumeByDay ?? []}
-                margin={{ top: 4, right: 0, bottom: 0, left: 0 }}
+                margin={{ top: 4, right: 12, bottom: 0, left: 12 }}
               >
                 <defs>
                   <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
