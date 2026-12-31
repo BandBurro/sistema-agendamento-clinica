@@ -7,12 +7,19 @@ const validData = {
   confirmPassword: "Password1",
   phone: "+5511999990001",
   dateOfBirth: "1990-01-01",
+  acceptedPrivacy: true,
 };
 
 describe("registerSchema", () => {
   it("accepts valid registration data", () => {
     const result = registerSchema.safeParse(validData);
     expect(result.success).toBe(true);
+  });
+
+  it("needs the privacy notice accepted", () => {
+    for (const acceptedPrivacy of [false, undefined]) {
+      expect(registerSchema.safeParse({ ...validData, acceptedPrivacy }).success).toBe(false);
+    }
   });
 
   it("rejects missing required fields", () => {

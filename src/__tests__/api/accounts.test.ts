@@ -10,6 +10,7 @@ import { GET as reminders } from "@/app/api/cron/reminders/route";
 import { POST as createPatient } from "@/app/api/patients/route";
 import { PATCH as updateUser } from "@/app/api/users/[id]/route";
 import { auth } from "@/auth";
+import { PRIVACY_VERSION } from "@/lib/privacy-notice";
 import { prisma } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { canSendEmail, sendPasswordResetEmail, sendVerificationEmail } from "@/services/email";
@@ -53,6 +54,7 @@ const form = () => ({
   confirmPassword: "Senha1234",
   phone: "11999990000",
   dateOfBirth: "1990-01-01",
+  acceptedPrivacy: true,
 });
 
 (process.env.TEST_DATABASE_URL ? describe : describe.skip)("accounts", () => {
@@ -116,6 +118,17 @@ const form = () => ({
     const data = form();
     expect((await register(post(data))).status).toBe(503);
     expect(await prisma.user.count({ where: { email: data.email } })).toBe(0);
+  });
+
+  it("needs the privacy notice accepted, and keeps which version", async () => {
+    const data = form();
+    expect((await register(post({ ...data, acceptedPrivacy: false }))).status).toBe(400);
+    expect((await register(post(data))).status).toBe(201);
+    const patient = await prisma.patient.findFirstOrThrow({
+      where: { user: { email: data.email } },
+    });
+    expect(patient.privacyVersion).toBe(PRIVACY_VERSION);
+    expect(patient.privacyAcceptedAt).not.toBeNull();
   });
 
   it("lets someone sign up again after the email failed", async () => {

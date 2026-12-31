@@ -61,7 +61,7 @@ function Card({
 }: {
   title: string;
   hint: string;
-  form: React.ReactNode;
+  form?: React.ReactNode;
   empty: string;
   items: React.ReactNode[] | null;
 }) {
@@ -71,7 +71,7 @@ function Card({
         <h2 className="text-base font-semibold text-gray-900">{title}</h2>
         <p className="text-xs text-gray-500 mt-0.5">{hint}</p>
       </div>
-      <div className="p-6 border-b border-gray-200 bg-gray-50">{form}</div>
+      {form && <div className="p-6 border-b border-gray-200 bg-gray-50">{form}</div>}
       {items?.length ? (
         <ul className="divide-y divide-gray-100">{items}</ul>
       ) : items ? (
@@ -183,7 +183,8 @@ interface TimeOff {
 const day = (date: string) => format(utcDateToLocal(date), "dd/MM/yyyy");
 const hour = (time: string) => format(utcTimeToLocal(time), "HH:mm");
 
-export function TimeOffTab({ dentists }: { dentists: { id: string; user: { name: string } }[] }) {
+/** Without `dentists` the list is only for reading. */
+export function TimeOffTab({ dentists }: { dentists?: { id: string; user: { name: string } }[] }) {
   const { items, add, remove } = useList<TimeOff>("/api/time-off");
   const [saving, setSaving] = useState(false);
 
@@ -211,45 +212,51 @@ export function TimeOffTab({ dentists }: { dentists: { id: string; user: { name:
   return (
     <Card
       title="Folgas e fechamentos"
-      hint="Bloqueiam novos agendamentos em todas as telas e no WhatsApp. Os já marcados continuam."
+      hint={
+        dentists
+          ? "Bloqueiam novos agendamentos em todas as telas e no WhatsApp. Os já marcados continuam."
+          : "Suas folgas e os dias em que a clínica fecha. Para mudar, fale com a recepção."
+      }
       empty="Nenhuma folga ou fechamento marcado."
       form={
-        <form onSubmit={submit} className="grid sm:grid-cols-3 gap-3 items-end">
-          <label className="text-sm text-gray-700">
-            Quem
-            <select name="dentistId" className={INPUT}>
-              <option value="">Clínica inteira</option>
-              {dentists.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.user.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="text-sm text-gray-700">
-            Primeiro dia
-            <input name="startDate" type="date" required className={INPUT} />
-          </label>
-          <label className="text-sm text-gray-700">
-            Último dia (opcional)
-            <input name="endDate" type="date" className={INPUT} />
-          </label>
-          <label className="text-sm text-gray-700">
-            Das (vazio = dia todo)
-            <input name="startTime" type="time" className={INPUT} />
-          </label>
-          <label className="text-sm text-gray-700">
-            Até
-            <input name="endTime" type="time" className={INPUT} />
-          </label>
-          <label className="text-sm text-gray-700">
-            Motivo (opcional)
-            <input name="reason" placeholder="Férias" className={INPUT} />
-          </label>
-          <button disabled={saving} className={BUTTON}>
-            Bloquear período
-          </button>
-        </form>
+        dentists && (
+          <form onSubmit={submit} className="grid sm:grid-cols-3 gap-3 items-end">
+            <label className="text-sm text-gray-700">
+              Quem
+              <select name="dentistId" className={INPUT}>
+                <option value="">Clínica inteira</option>
+                {dentists.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.user.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="text-sm text-gray-700">
+              Primeiro dia
+              <input name="startDate" type="date" required className={INPUT} />
+            </label>
+            <label className="text-sm text-gray-700">
+              Último dia (opcional)
+              <input name="endDate" type="date" className={INPUT} />
+            </label>
+            <label className="text-sm text-gray-700">
+              Das (vazio = dia todo)
+              <input name="startTime" type="time" className={INPUT} />
+            </label>
+            <label className="text-sm text-gray-700">
+              Até
+              <input name="endTime" type="time" className={INPUT} />
+            </label>
+            <label className="text-sm text-gray-700">
+              Motivo (opcional)
+              <input name="reason" placeholder="Férias" className={INPUT} />
+            </label>
+            <button disabled={saving} className={BUTTON}>
+              Bloquear período
+            </button>
+          </form>
+        )
       }
       items={
         items &&
@@ -271,9 +278,11 @@ export function TimeOffTab({ dentists }: { dentists: { id: string; user: { name:
               {t.endDate !== t.startDate && ` a ${day(t.endDate)}`}
               {t.startTime && t.endTime && `, ${hour(t.startTime)}–${hour(t.endTime)}`}
             </span>
-            <button onClick={() => remove(t.id)} className={REMOVE}>
-              Remover
-            </button>
+            {dentists && (
+              <button onClick={() => remove(t.id)} className={REMOVE}>
+                Remover
+              </button>
+            )}
           </Reveal>
         ))
       }

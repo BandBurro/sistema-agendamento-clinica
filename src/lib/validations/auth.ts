@@ -14,6 +14,7 @@ export const registerSchema = z
     confirmPassword: z.string().min(1, "Confirme sua senha"),
     phone: z.string().min(10, "Telefone inválido"),
     dateOfBirth: z.string().min(1, "Data de nascimento obrigatória"),
+    acceptedPrivacy: z.literal(true, "Leia e aceite o aviso de privacidade"),
     cep: z
       .string()
       .regex(/^\d{5}-?\d{3}$/, "CEP inválido")

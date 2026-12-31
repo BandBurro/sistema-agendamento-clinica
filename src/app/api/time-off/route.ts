@@ -7,13 +7,18 @@ import { firstIssue, timeOffSchema } from "@/lib/validations/clinic";
 import { toRange } from "@/modules/appointments/booking";
 import { overlaps } from "@/modules/appointments/rules";
 
-/** Time off that has not ended yet. */
+/** Time off that has not ended yet. Professionals see their own and the whole clinic's. */
 export async function GET() {
-  const { error } = await requireAuth(["ADMIN", "RECEPTIONIST", "DENTIST"]);
+  const { session, error } = await requireAuth(["ADMIN", "RECEPTIONIST", "DENTIST"]);
   if (error) return error;
   return NextResponse.json(
     await prisma.timeOff.findMany({
-      where: { endDate: { gte: dateToDb(clinicNow(new Date()).date) } },
+      where: {
+        endDate: { gte: dateToDb(clinicNow(new Date()).date) },
+        ...(session!.user.role === "DENTIST" && {
+          OR: [{ dentistId: null }, { dentist: { userId: session!.user.id } }],
+        }),
+      },
       include: { dentist: { select: { user: { select: { name: true } } } } },
       orderBy: { startDate: "asc" },
     })
