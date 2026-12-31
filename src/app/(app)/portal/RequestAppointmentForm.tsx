@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import type { Slot } from "@/modules/assistant/contract";
 import type { DentistWithUser } from "@/types";
 import { sameSpecialty, uniqueSpecialties } from "@/lib/specialties";
+import { Expand } from "@/components/ui/Motion";
 import { SlotPicker } from "./SlotPicker";
 
 interface Props {
@@ -94,8 +95,8 @@ export function RequestAppointmentForm({ onCreated }: Props) {
         </div>
       </fieldset>
 
-      {specialty && (
-        <div>
+      <Expand open={!!specialty} gap={16}>
+        <div className="mb-4">
           <label htmlFor="professional" className="block text-sm font-medium text-gray-700 mb-1.5">
             Profissional
           </label>
@@ -116,9 +117,6 @@ export function RequestAppointmentForm({ onCreated }: Props) {
             ))}
           </select>
         </div>
-      )}
-
-      {specialty && (
         <SlotPicker
           dentistId={dentistId}
           specialty={specialty}
@@ -130,7 +128,7 @@ export function RequestAppointmentForm({ onCreated }: Props) {
           value={slot}
           onChange={setSlot}
         />
-      )}
+      </Expand>
 
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1.5">

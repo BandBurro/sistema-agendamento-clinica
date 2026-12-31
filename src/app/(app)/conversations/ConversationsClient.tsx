@@ -5,6 +5,8 @@ import { format } from "date-fns";
 import { toast } from "sonner";
 import { errorMessage } from "@/lib/api-error";
 import type { listConversations, readConversation } from "@/modules/assistant/inbox";
+import { SkeletonList } from "@/components/ui/Loading";
+import { Reveal } from "@/components/ui/Motion";
 
 type List = Awaited<ReturnType<typeof listConversations>>;
 type Conversation = NonNullable<Awaited<ReturnType<typeof readConversation>>>;
@@ -96,8 +98,8 @@ export function ConversationsClient({ initial }: { initial: List }) {
           <p className="px-4 text-sm text-gray-500">Nenhuma conversa no WhatsApp ainda.</p>
         )}
         <ul>
-          {list.conversations.map((c) => (
-            <li key={c.id}>
+          {list.conversations.map((c, i) => (
+            <Reveal as="li" key={c.id} index={i}>
               <button
                 onClick={() => setOpenId(c.id)}
                 aria-current={c.id === openId}
@@ -118,7 +120,7 @@ export function ConversationsClient({ initial }: { initial: List }) {
                   </span>
                 )}
               </button>
-            </li>
+            </Reveal>
           ))}
         </ul>
         {(page > 1 || list.more) && (
@@ -145,7 +147,9 @@ export function ConversationsClient({ initial }: { initial: List }) {
         {!openId ? (
           <p className="m-auto text-sm text-gray-500">Escolha uma conversa.</p>
         ) : !shown ? (
-          <p className="m-auto text-sm text-gray-500">Carregando...</p>
+          <div className="p-4">
+            <SkeletonList className="h-12" />
+          </div>
         ) : (
           <>
             <header className="flex flex-wrap items-center gap-3 px-4 py-3 border-b border-gray-200">
@@ -171,7 +175,7 @@ export function ConversationsClient({ initial }: { initial: List }) {
               {shown.messages.map((m) => (
                 <li
                   key={m.id}
-                  className={`max-w-[80%] w-fit rounded-lg px-3 py-2 text-sm whitespace-pre-wrap break-words ${
+                  className={`rise max-w-[80%] w-fit rounded-lg px-3 py-2 text-sm whitespace-pre-wrap break-words ${
                     m.direction === "OUTBOUND"
                       ? "ml-auto bg-indigo-50 text-gray-900"
                       : "bg-gray-100 text-gray-900"

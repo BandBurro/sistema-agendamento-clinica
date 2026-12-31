@@ -147,7 +147,7 @@ export default function RegisterPage() {
   if (registered) {
     return (
         <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
-          <div className="w-full max-w-sm">
+          <div className="rise w-full max-w-sm">
             <div className="flex justify-center mb-8">
               <Brand />
             </div>
@@ -231,7 +231,7 @@ export default function RegisterPage() {
 
       {/* Right — form */}
       <div className="flex-1 flex items-center justify-center px-4 sm:px-8 py-12 bg-white overflow-y-auto">
-        <div className="w-full max-w-sm">
+        <div className="rise w-full max-w-sm">
           <div className="mb-8">
             <div className="mb-7"><Brand /></div>
             <h1 className="text-2xl font-bold text-gray-900">Criar conta de paciente</h1>

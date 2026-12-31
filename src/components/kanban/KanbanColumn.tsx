@@ -20,7 +20,7 @@ export function KanbanColumn({ status, label, appointments, children }: Props) {
   return (
     <div
       ref={setNodeRef}
-      className={`flex flex-col w-64 shrink-0 rounded-2xl border transition-all ${
+      className={`flex flex-col w-64 shrink-0 rounded-2xl border transition-all duration-200 ${
         isOver
           ? "border-indigo-200 bg-indigo-50 shadow-sm"
           : "border-gray-200 bg-white shadow-sm"
@@ -35,7 +35,7 @@ export function KanbanColumn({ status, label, appointments, children }: Props) {
           <StatusIcon status={status} />
           {label}
         </p>
-        <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${STATUS_STYLES[status].soft}`}>
+        <span key={appointments.length} className={`rise text-xs font-semibold px-2 py-0.5 rounded-full ${STATUS_STYLES[status].soft}`}>
           {appointments.length}
         </span>
       </div>

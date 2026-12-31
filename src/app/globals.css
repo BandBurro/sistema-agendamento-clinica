@@ -141,4 +141,106 @@
   html {
     @apply font-sans;
   }
+  button {
+    position: relative;
+  }
+}
+
+/* ── Motion ────────────────────────────────────────────────────────────────
+   Short and always the same, so it reads as one product and never slows anyone
+   down. `rise` brings something in; `--i` staggers a group; `lift` is for cards
+   under the pointer. Outside the layers on purpose: these win over utilities. */
+:root {
+  --ease-calm: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
+
+/* Every page, and its placeholder while it loads */
+main > * {
+  animation: rise 0.32s var(--ease-calm) backwards;
+}
+
+.rise {
+  animation: rise 0.36s var(--ease-calm) backwards;
+  animation-delay: calc(min(var(--i, 0), 12) * 35ms);
+}
+
+@keyframes loading-bar {
+  from {
+    translate: -100% 0;
+  }
+  to {
+    translate: 300% 0;
+  }
+}
+
+.loading-bar {
+  animation: loading-bar 1.1s ease-in-out infinite;
+}
+
+/* Every control answers a press. Calendar blocks move by themselves. */
+button:not([data-appt]),
+a[class] {
+  transition:
+    color 0.18s var(--ease-calm),
+    background-color 0.18s var(--ease-calm),
+    border-color 0.18s var(--ease-calm),
+    box-shadow 0.18s var(--ease-calm),
+    opacity 0.18s var(--ease-calm),
+    scale 0.32s var(--ease-spring);
+}
+
+button:not([data-appt], :disabled):active,
+a[class]:active {
+  scale: 0.96;
+  transition-duration: 0.06s;
+}
+
+/* A shrunk button must still catch a press released on its original edge */
+button:not([data-appt], :disabled):active::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+
+input,
+select,
+textarea {
+  transition:
+    border-color 0.18s var(--ease-calm),
+    background-color 0.18s var(--ease-calm),
+    box-shadow 0.18s var(--ease-calm);
+}
+
+.lift {
+  transition:
+    translate 0.28s var(--ease-calm),
+    border-color 0.28s var(--ease-calm),
+    box-shadow 0.28s var(--ease-calm);
+}
+
+@media (hover: hover) {
+  .lift:hover {
+    translate: 0 -2px;
+    box-shadow: 0 10px 24px -14px rgb(14 90 87 / 0.35);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

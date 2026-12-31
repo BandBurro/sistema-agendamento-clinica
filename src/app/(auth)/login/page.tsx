@@ -61,7 +61,7 @@ export default function LoginPage() {
     <div className="min-h-screen flex">
       {/* Left — form */}
       <div className="flex-1 flex items-center justify-center px-4 sm:px-8 py-12 bg-white">
-        <div className="w-full max-w-sm">
+        <div className="rise w-full max-w-sm">
           <div className="mb-8">
             <div className="mb-7"><Brand /></div>
             <h1 className="text-2xl font-bold text-gray-900">Bem-vindo de volta</h1>
@@ -106,7 +106,7 @@ export default function LoginPage() {
             </div>
 
             {error && (
-              <div className="text-sm text-red-600 bg-red-50 border border-red-100 rounded-xl px-3.5 py-2.5 space-y-1">
+              <div className="rise text-sm text-red-600 bg-red-50 border border-red-100 rounded-xl px-3.5 py-2.5 space-y-1">
                 <div className="flex items-center gap-2">
                   <svg className="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 20 20">
                     <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />

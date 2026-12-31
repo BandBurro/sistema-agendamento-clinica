@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { clinicToday } from "@/lib/clinic-time";
+import { Skeleton } from "@/components/ui/Loading";
 import type { Slot } from "@/modules/assistant/contract";
 
 interface Props {
@@ -60,7 +61,14 @@ export function SlotPicker({ dentistId = "", specialty = "", names, value, onCha
 
       <div aria-live="polite" className="max-h-72 overflow-y-auto space-y-3">
         {loading ? (
-          <p className="text-sm text-gray-500">Buscando horários livres...</p>
+          <>
+            <p className="text-sm text-gray-500">Buscando horários livres...</p>
+            <div className="flex flex-wrap gap-2">
+              {Array.from({ length: 8 }, (_, i) => (
+                <Skeleton key={i} className="h-10 w-16" />
+              ))}
+            </div>
+          </>
         ) : !answer?.slots ? (
           <p className="text-sm text-red-600">Não foi possível buscar os horários.</p>
         ) : days.size === 0 ? (
@@ -68,8 +76,8 @@ export function SlotPicker({ dentistId = "", specialty = "", names, value, onCha
             Nenhum horário livre nos 30 dias a partir dessa data.
           </p>
         ) : (
-          [...days].map(([date, slots]) => (
-            <fieldset key={date}>
+          [...days].map(([date, slots], i) => (
+            <fieldset key={date} className="rise" style={{ "--i": i * 2 } as React.CSSProperties}>
               <legend className="text-sm font-medium text-gray-700 mb-1.5 first-letter:uppercase">
                 {format(new Date(`${date}T00:00`), "EEEE, d 'de' MMMM", { locale: ptBR })}
               </legend>

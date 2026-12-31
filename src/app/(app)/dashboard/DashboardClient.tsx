@@ -8,6 +8,7 @@ import { WeekCalendar } from "@/components/calendar/WeekCalendar";
 import { DayDetailView } from "@/components/calendar/DayDetailView";
 import { AppointmentDetailPanel } from "@/components/appointments/AppointmentDetailPanel";
 import { DashboardAnalytics } from "@/components/dashboard/DashboardAnalytics";
+import { CountUp } from "@/components/ui/Motion";
 import { NewAppointmentModal } from "@/components/appointments/NewAppointmentModal";
 import type { AppointmentWithRelations, DentistWithUser } from "@/types";
 import type { Role } from "@/generated/prisma/client";
@@ -34,14 +35,14 @@ function StatPill({
   color,
 }: {
   label: string;
-  value: number | string;
+  value: number;
   bg: string;
   color: string;
 }) {
   return (
     <div className="flex flex-col items-center gap-1 select-none">
       <div className={`w-10 h-10 rounded-full ${bg} flex items-center justify-center`}>
-        <span className={`text-sm font-bold tabular-nums ${color}`}>{value}</span>
+        <span className={`text-sm font-bold tabular-nums ${color}`}><CountUp value={value} /></span>
       </div>
       <span className="text-xs text-gray-400 leading-tight text-center">{label}</span>
     </div>

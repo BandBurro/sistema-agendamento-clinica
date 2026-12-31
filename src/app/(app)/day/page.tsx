@@ -1,6 +1,7 @@
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { SkeletonList } from "@/components/ui/Loading";
 import { DayView } from "./DayView";
 import { Suspense } from "react";
 import type { Role } from "@/generated/prisma/client";
@@ -25,7 +26,7 @@ export default async function DayPage() {
   }
 
   return (
-    <Suspense fallback={<div className="text-gray-400 text-sm">Carregando...</div>}>
+    <Suspense fallback={<SkeletonList rows={6} />}>
       <DayView dentists={dentists as unknown as DentistWithUser[]} role={role} />
     </Suspense>
   );

@@ -12,6 +12,8 @@ import type { AppointmentWithRelations, DentistWithUser } from "@/types";
 import { StatusIcon } from "@/components/ui/StatusBadge";
 import { blockClass, laneStyle, layoutLanes } from "@/components/calendar/blocks";
 import type { AppointmentStatus, Role } from "@/generated/prisma/client";
+import { SkeletonList } from "@/components/ui/Loading";
+import { useSlide } from "@/components/ui/Motion";
 import { AppointmentModal } from "@/components/appointments/AppointmentModal";
 import { NewAppointmentModal } from "@/components/appointments/NewAppointmentModal";
 import { errorMessage } from "@/lib/api-error";
@@ -87,6 +89,8 @@ export function DayView({ dentists, role }: Props) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const dateParam = searchParams.get("date") ?? clinicToday();
+
+  const slide = useSlide<HTMLDivElement>(parseISO(dateParam).getTime());
 
   const [appointments, setAppointments] = useState<AppointmentWithRelations[]>([]);
   const [loading, setLoading] = useState(true);
@@ -346,9 +350,9 @@ export function DayView({ dentists, role }: Props) {
         </p>
       )}
 
-      <div className="bg-white rounded-2xl border border-gray-200 overflow-auto">
+      <div ref={slide} className="bg-white rounded-2xl border border-gray-200 overflow-auto">
         {loading ? (
-          <div className="h-64 flex items-center justify-center text-gray-400 text-sm">Carregando...</div>
+          <div className="p-6"><SkeletonList rows={6} /></div>
         ) : (
           <div className="flex">
             {/* Time axis */}

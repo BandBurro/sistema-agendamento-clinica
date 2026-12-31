@@ -20,6 +20,7 @@ import { KanbanCard } from "./KanbanCard";
 import type { AppointmentWithRelations, DentistWithUser } from "@/types";
 import type { AppointmentStatus } from "@/generated/prisma/client";
 import { STATUS_LABELS } from "@/types";
+import { Skeleton } from "@/components/ui/Loading";
 import { AppointmentModal } from "@/components/appointments/AppointmentModal";
 import { errorMessage } from "@/lib/api-error";
 import { toast } from "sonner";
@@ -123,8 +124,14 @@ export function KanbanBoard({ dentists }: Props) {
 
   if (loading) {
     return (
-      <div className="h-64 flex items-center justify-center text-gray-400 text-sm">
-        Carregando...
+      <div role="status" className="h-full overflow-hidden px-4 sm:px-6 py-6 space-y-6">
+        <span className="sr-only">Carregando...</span>
+        <Skeleton className="h-8 w-40" />
+        <div className="flex gap-4 w-fit mx-auto">
+          {COLUMNS.map((status) => (
+            <Skeleton key={status} className="h-80 w-64 rounded-2xl" />
+          ))}
+        </div>
       </div>
     );
   }
