@@ -28,6 +28,8 @@ enum NotificationStatus {
   PENDING
   SENT
   FAILED
+  /// Never sent, on purpose; lastError says why
+  SKIPPED
 }
 
 model User {
@@ -113,14 +115,27 @@ model Appointment {
   @@index([patientId, date])
 }
 
+/// A WhatsApp message about an appointment, queued until it is sent
 model Notification {
   id            String             @id @default(cuid())
   appointmentId String
+  phone         String?
   message       String             @db.Text
-  sentAt        DateTime           @default(now())
   status        NotificationStatus @default(PENDING)
+  createdAt     DateTime           @default(now())
+  sentAt        DateTime?
+  attempts      Int                @default(0)
+  nextAttemptAt DateTime           @default(now())
+  /// Not worth sending after this
+  expiresAt     DateTime?
+  lastError     String?
+  /// Set where repeating a job must not queue the message twice
+  dedupeKey     String?            @unique
 
   appointment Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+
+  @@index([status, nextAttemptAt])
+  @@index([appointmentId])
 }
 
 enum MessageDirection {

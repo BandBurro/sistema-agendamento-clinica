@@ -16,13 +16,9 @@ import {
   weekdayOf,
 } from "@/lib/clinic-time";
 import { prisma } from "@/lib/prisma";
-import { sendAppointmentConfirmation } from "@/services/notification";
 
 jest.mock("@/auth", () => ({ auth: jest.fn() }));
-jest.mock("@/services/notification", () => ({
-  sendAppointmentConfirmation: jest.fn().mockResolvedValue(undefined),
-  sendStatusUpdate: jest.fn().mockResolvedValue(undefined),
-}));
+jest.mock("next/server", () => ({ ...jest.requireActual("next/server"), after: jest.fn() }));
 
 const today = clinicNow(new Date()).date;
 let MONDAY = addDays(today, 7);
@@ -246,7 +242,9 @@ const timeOf = async (id: string) =>
       ];
       expect((await patch(a.id, { status: "SCHEDULED" })).status).toBe(200);
       expect((await patch(b.id, { status: "SCHEDULED" })).status).toBe(409);
-      expect(sendAppointmentConfirmation).toHaveBeenCalledTimes(1);
+      expect(
+        await prisma.notification.count({ where: { appointmentId: { in: [a.id, b.id] } } })
+      ).toBe(1);
     });
   });
 });

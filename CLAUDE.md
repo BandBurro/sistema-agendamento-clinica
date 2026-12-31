@@ -52,12 +52,12 @@ Status changes trigger WhatsApp notifications via the notification service. The 
 
 ### Notification Service
 
-`src/services/notification.ts` is the single integration point for WhatsApp (Evolution API). Key methods:
-- `sendAppointmentConfirmation(appointment)` — fired when status → SCHEDULED
-- `sendStatusUpdate(appointment, newStatus)` — fired on any status transition
-- `sendReminder(appointment)` — day-before reminder hook
+`src/services/notification.ts` is the single integration point for WhatsApp (Evolution API). Messages to patients go through a queue (the `Notification` table):
+- `queueAppointmentNews(tx, appointment, …)` — stores the message in the same transaction as the change; replaces news still waiting
+- `queueReminders()` — tomorrow's reminders, one per appointment
+- `deliverNotifications()` — sends what is due, retries failures for up to about 3 hours, and records SENT, FAILED or SKIPPED
 
-If the Evolution API is unreachable, log the error and continue — never break the appointment flow.
+Routes call `deliverNotifications` inside `after()`, so an unreachable Evolution API never breaks the appointment flow. Retries need something to run them: the next appointment change, the daily reminders cron, or `/api/cron/outbox`.
 
 ### WhatsApp Assistant
 
@@ -103,6 +103,7 @@ NEXTAUTH_SECRET=
 NEXTAUTH_URL=
 EVOLUTION_API_URL=
 EVOLUTION_API_KEY=
+EVOLUTION_INSTANCE=  # defaults to "clinica"
 CRON_SECRET=      # reminders are refused in production without it
 SMTP_URL=         # with EMAIL_FROM; production refuses online sign-up without both
 EMAIL_FROM=

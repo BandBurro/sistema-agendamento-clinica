@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { dateToDb, timeToDb } from "@/lib/clinic-time";
 import {
@@ -10,10 +10,8 @@ import {
 } from "@/modules/appointments/booking";
 import { requireAuth } from "@/lib/auth-helpers";
 import { canAccessAppointment } from "@/lib/appointment-access";
-import {
-  sendAppointmentConfirmation,
-  sendStatusUpdate,
-} from "@/services/notification";
+import { deliverNotifications, queueAppointmentNews } from "@/services/notification";
+import type { AppointmentWithRelations } from "@/types";
 import { VALID_TRANSITIONS } from "@/types";
 import type { AppointmentStatus } from "@/generated/prisma/client";
 
@@ -113,7 +111,7 @@ export async function PATCH(
         await assertNoClash(tx, place, true);
       }
 
-      return tx.appointment.update({
+      const changed = await tx.appointment.update({
         where: { id },
         data: {
           ...(status && { status }),
@@ -126,17 +124,17 @@ export async function PATCH(
         },
         include: APPOINTMENT_INCLUDE,
       });
+      const statusChanged = changed.status !== existing.status;
+      if (statusChanged || moved) {
+        await queueAppointmentNews(tx, changed as unknown as AppointmentWithRelations, {
+          statusChanged,
+        });
+      }
+      return changed;
     });
 
-    // Fire-and-forget notifications
-    if (status && status !== existing.status) {
-      const appt = updated as Parameters<typeof sendStatusUpdate>[0];
-      if (status === "SCHEDULED") {
-        sendAppointmentConfirmation(appt).catch(console.error);
-      } else {
-        sendStatusUpdate(appt, status as AppointmentStatus).catch(console.error);
-      }
-    }
+    // After the answer: a slow or failing WhatsApp never holds up the clinic
+    after(() => deliverNotifications().catch(console.error));
 
     return NextResponse.json(updated);
   } catch (err) {

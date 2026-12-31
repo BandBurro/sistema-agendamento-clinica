@@ -3,7 +3,7 @@ import { NextRequest } from "next/server";
 import { GET, PATCH, DELETE } from "@/app/api/appointments/[id]/route";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { sendAppointmentConfirmation, sendStatusUpdate } from "@/services/notification";
+import { queueAppointmentNews } from "@/services/notification";
 
 jest.mock("@/auth", () => ({ auth: jest.fn() }));
 jest.mock("@/lib/prisma", () => {
@@ -23,9 +23,10 @@ jest.mock("@/modules/appointments/booking", () => ({
   assertNoClash: jest.fn(),
 }));
 jest.mock("@/services/notification", () => ({
-  sendAppointmentConfirmation: jest.fn().mockResolvedValue(undefined),
-  sendStatusUpdate: jest.fn().mockResolvedValue(undefined),
+  queueAppointmentNews: jest.fn(),
+  deliverNotifications: jest.fn(),
 }));
+jest.mock("next/server", () => ({ ...jest.requireActual("next/server"), after: jest.fn() }));
 
 const mockAuth = auth as unknown as jest.Mock;
 const db = prisma.appointment as unknown as Record<"findUnique" | "update" | "delete", jest.Mock>;
@@ -132,8 +133,8 @@ describe("PATCH /api/appointments/[id]", () => {
     const res = await patch(user, body);
     expect(res.status).toBe(403);
     expect(db.update).not.toHaveBeenCalled();
-    expect(sendStatusUpdate).not.toHaveBeenCalled();
-    expect(sendAppointmentConfirmation).not.toHaveBeenCalled();
+    expect(queueAppointmentNews).not.toHaveBeenCalled();
+    expect(queueAppointmentNews).not.toHaveBeenCalled();
   });
 
   it("does not let a patient approve their own request", async () => {
