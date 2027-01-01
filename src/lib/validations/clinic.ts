@@ -63,12 +63,15 @@ export const createStaffSchema = z.object({
   email,
   password: passwordSchema,
   role: staffRoleSchema,
+  /** Only an admin chooses; professionals always do. */
+  seesPatients: z.boolean("Dados inválidos.").optional(),
 });
 
 export const updateUserSchema = z.object({
   name: required("Nome").optional(),
   role: z.enum(["ADMIN", "DENTIST", "RECEPTIONIST", "PATIENT"], "Perfil inválido.").optional(),
   active: z.boolean("Dados inválidos.").optional(),
+  seesPatients: z.boolean("Dados inválidos.").optional(),
 });
 
 export const updateDentistSchema = z.object({

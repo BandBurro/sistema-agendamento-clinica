@@ -30,6 +30,7 @@ describe("describeDetails", () => {
     ["patient", { fields: ["phone", "medicalNotes"] }, "telefone, observações de saúde"],
     ["user", { role: ["RECEPTIONIST", "ADMIN"] }, "perfil: recepção → administração"],
     ["user", { active: false }, "desativou o acesso"],
+    ["user", { seesPatients: true }, "passou a atender pacientes"],
     ["dentist", { room: "2", unheardOf: 1 }, "sala"],
     ["timeOff", { startDate: "2026-05-04", endDate: "2026-05-04", dentistId: null }, "04/05/2026"],
     ["appointment", null, ""],

@@ -6,5 +6,5 @@ export default async function FrontDeskPage() {
   const session = await auth();
   if (!session?.user) redirect("/login");
   if (session.user.role === "PATIENT") redirect("/portal");
-  return <FrontDeskClient role={session.user.role} />;
+  return <FrontDeskClient role={session.user.role} userId={session.user.id} />;
 }

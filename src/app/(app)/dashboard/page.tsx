@@ -2,6 +2,7 @@ import { auth } from "@/auth";
 import { redirect } from "next/navigation";
 import { addDays, clinicToday, dateToDb } from "@/lib/clinic-time";
 import { prisma } from "@/lib/prisma";
+import { HAS_CALENDAR, ownFirst } from "@/modules/professionals";
 import { DashboardClient } from "./DashboardClient";
 
 export default async function DashboardPage() {
@@ -10,12 +11,16 @@ export default async function DashboardPage() {
   const role = session.user.role;
   const userId = session.user.id;
 
-  let dentists: { id: string; specialty: string; user: { name: string } }[] = [];
+  let dentists: { id: string; userId: string; specialty: string; user: { name: string } }[] = [];
   if (role === "ADMIN" || role === "RECEPTIONIST") {
-    dentists = await prisma.dentist.findMany({
-      include: { user: { select: { name: true } } },
-      orderBy: { user: { name: "asc" } },
-    });
+    dentists = ownFirst(
+      await prisma.dentist.findMany({
+        where: HAS_CALENDAR,
+        include: { user: { select: { name: true } } },
+        orderBy: { user: { name: "asc" } },
+      }),
+      userId
+    );
   }
 
   // Build per-role where clause for stats
@@ -51,6 +56,7 @@ export default async function DashboardPage() {
     <DashboardClient
       role={role}
       dentists={dentists}
+      ownDentistId={dentists.find((d) => d.userId === userId)?.id}
       stats={{ apptToday, apptWeek, apptPending, totalPatients }}
     />
   );

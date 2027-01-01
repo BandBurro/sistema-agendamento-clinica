@@ -57,7 +57,8 @@ export async function assertValidTime(tx: Tx, place: Placement, now = new Date()
     where: { id: dentistId },
     include: { user: { select: { active: true } } },
   });
-  if (!dentist.user.active) throw new BookingError("Este profissional não está atendendo.", 409);
+  if (!dentist.seesPatients || !dentist.user.active)
+    throw new BookingError("Este profissional não está atendendo.", 409);
   const timeOff = await loadTimeOff(tx, date, date);
   if (timeOff(dentistId, date).some((off) => overlaps(place, off))) {
     throw new BookingError("Há uma folga ou fechamento nesse horário.", 409);

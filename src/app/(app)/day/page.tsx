@@ -2,6 +2,7 @@ import { auth } from "@/auth";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { SkeletonList } from "@/components/ui/Loading";
+import { HAS_CALENDAR, ownFirst } from "@/modules/professionals";
 import { DayView } from "./DayView";
 import { Suspense } from "react";
 import type { Role } from "@/generated/prisma/client";
@@ -19,10 +20,14 @@ export default async function DayPage() {
       include: { user: { select: { id: true, name: true, email: true } } },
     });
   } else {
-    dentists = await prisma.dentist.findMany({
-      include: { user: { select: { id: true, name: true, email: true } } },
-      orderBy: { user: { name: "asc" } },
-    });
+    dentists = ownFirst(
+      await prisma.dentist.findMany({
+        where: HAS_CALENDAR,
+        include: { user: { select: { id: true, name: true, email: true } } },
+        orderBy: { user: { name: "asc" } },
+      }),
+      session.user.id
+    );
   }
 
   return (
