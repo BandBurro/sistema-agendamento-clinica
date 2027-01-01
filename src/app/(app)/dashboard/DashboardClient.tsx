@@ -25,6 +25,8 @@ interface Stats {
 interface Props {
   role: Role;
   dentists: { id: string; specialty: string; user: { name: string } }[];
+  /** For an admin who also sees patients. */
+  ownDentistId?: string;
   stats: Stats;
 }
 
@@ -53,7 +55,7 @@ function getThisMonday(): Date {
   return new Date(`${mondayOf(clinicToday())}T00:00`);
 }
 
-export function DashboardClient({ role, dentists, stats }: Props) {
+export function DashboardClient({ role, dentists, ownDentistId, stats }: Props) {
   const [weekStart, setWeekStart] = useState<Date>(getThisMonday);
   const [appointments, setAppointments] = useState<AppointmentWithRelations[]>([]);
   const [loading, setLoading] = useState(true);
@@ -190,7 +192,9 @@ export function DashboardClient({ role, dentists, stats }: Props) {
               >
                 <option value="">Toda a equipe</option>
                 {dentists.map((d) => (
-                  <option key={d.id} value={d.id}>{d.user.name} — {d.specialty}</option>
+                  <option key={d.id} value={d.id}>
+                    {d.id === ownDentistId ? "Minha agenda" : `${d.user.name} — ${d.specialty}`}
+                  </option>
                 ))}
               </select>
             </div>

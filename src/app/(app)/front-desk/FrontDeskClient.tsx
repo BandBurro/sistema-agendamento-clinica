@@ -21,7 +21,7 @@ const minutesSince = (instant: Date | string) =>
   Math.max(0, Math.floor((Date.now() - new Date(instant).getTime()) / 60_000));
 
 /** Everyone expected today: who is still to come, who waits for whom, who is being seen. */
-export function FrontDeskClient({ role }: { role: Role }) {
+export function FrontDeskClient({ role, userId }: { role: Role; userId: string }) {
   const [appointments, setAppointments] = useState<AppointmentWithRelations[] | null>(null);
   const [saving, setSaving] = useState<string | null>(null);
   const isReception = role !== "DENTIST";
@@ -73,10 +73,11 @@ export function FrontDeskClient({ role }: { role: Role }) {
   const waiting = all.filter((a) => a.status === "SCHEDULED" && a.arrivedAt);
   const seeing = all.filter((a) => a.status === "IN_PROGRESS");
   const requests = all.filter((a) => a.status === "REQUESTED").length;
-  /** Waiting patients by professional, each list in the order of their times. */
-  const queues = [...new Set(waiting.map((a) => a.dentistId))].map((id) =>
-    waiting.filter((a) => a.dentistId === id)
-  );
+  const isMine = (a: AppointmentWithRelations) => a.dentist.user.id === userId;
+  /** Waiting patients by professional, one's own first, each list in the order of their times. */
+  const queues = [...new Set(waiting.map((a) => a.dentistId))]
+    .map((id) => waiting.filter((a) => a.dentistId === id))
+    .sort((a, b) => Number(isMine(b[0])) - Number(isMine(a[0])));
 
   return (
     <div className="h-full overflow-y-auto px-4 sm:px-6 py-6 space-y-6">

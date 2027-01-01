@@ -26,6 +26,7 @@ import { FREES_TIME } from "@/types";
 import { audit } from "@/lib/audit";
 import { lockCalendar, toRange } from "@/modules/appointments/booking";
 import { loadTimeOff } from "@/modules/appointments/time-off";
+import { BOOKABLE } from "@/modules/professionals";
 import { freeSlots, overlaps, parseWorkingHours } from "@/modules/appointments/rules";
 import {
   bookInputSchema,
@@ -153,6 +154,7 @@ export function createInternalConnector(options: InternalConnectorOptions): Sche
     });
     const timeOff = await loadTimeOff(tx, place.date, place.date);
     const isFree =
+      dentist.seesPatients &&
       dentist.user.active &&
       place.date >= first.date &&
       !isClosed(place.date) &&
@@ -266,7 +268,7 @@ export function createInternalConnector(options: InternalConnectorOptions): Sche
     listProfessionals: () =>
       guarded(async () => {
         const dentists = await prisma.dentist.findMany({
-          where: { user: { active: true } },
+          where: BOOKABLE,
           include: DENTIST_INCLUDE,
           orderBy: { user: { name: "asc" } },
         });
@@ -283,7 +285,7 @@ export function createInternalConnector(options: InternalConnectorOptions): Sche
         if (from > input.to) return [];
 
         const dentists = await prisma.dentist.findMany({
-          where: { user: { active: true }, id: input.professionalId },
+          where: { ...BOOKABLE, id: input.professionalId },
           include: {
             appointments: {
               where: {

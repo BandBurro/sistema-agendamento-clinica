@@ -85,6 +85,8 @@ export function describeDetails(entity: string, details: unknown): string {
       ? `perfil: ${role(d.role[0])} → ${role(d.role[1])}`
       : typeof d.role === "string" && `perfil: ${role(d.role)}`,
     typeof d.active === "boolean" && (d.active ? "ativou o acesso" : "desativou o acesso"),
+    typeof d.seesPatients === "boolean" &&
+      (d.seesPatients ? "passou a atender pacientes" : "deixou de atender pacientes"),
     d.handledBy === "staff" && "equipe assumiu",
     d.handledBy === "assistant" && "devolveu para a assistente",
     typeof d.startDate === "string" &&

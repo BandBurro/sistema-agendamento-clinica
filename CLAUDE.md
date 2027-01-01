@@ -87,6 +87,7 @@ The product serves clinics of any specialty, not only dental ones. In code and i
 
 ### Clinic Data
 
+- An `ADMIN` can also see patients (`Dentist.seesPatients`, a choice on the admin screen): one login, full access, and a calendar of their own. Professionals who stop keep their `Dentist` row with it false. List who can be booked with `BOOKABLE` from `src/modules/professionals.ts`, never by role or `user.active` alone.
 - Medical notes (`Patient.medicalNotes`) are for admins and for professionals who have an appointment with the patient, never the front desk (`seesMedicalNotes`, `visibleTo` in `src/modules/patients/list.ts`). What staff write on an appointment (`notes`) never reaches the patient's screens or own download (`forViewer`); the copy an admin exports has it.
 - Patients need no login: `User.email` and `User.password` are null for people staff registered without one.
 - `Service` (duration, price) and `TimeOff` (one dentist, or the whole clinic when `dentistId` is null). Time off blocks every booking through `src/modules/appointments/time-off.ts`.

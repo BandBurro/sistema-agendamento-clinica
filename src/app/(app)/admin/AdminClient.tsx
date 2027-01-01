@@ -16,6 +16,7 @@ interface UserRow {
   email: string | null;
   role: Role;
   active: boolean;
+  seesPatients: boolean;
   createdAt: string;
 }
 
@@ -53,14 +54,14 @@ const TABS = {
 type Tab = keyof typeof TABS;
 
 /** Sends a change and tells the person when it was refused. */
-async function patch(url: string, body: object): Promise<boolean> {
+async function patch(url: string, body: object): Promise<Response | null> {
   const res = await fetch(url, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
   if (!res.ok) toast.error(await errorMessage(res, "Não foi possível salvar."));
-  return res.ok;
+  return res.ok ? res : null;
 }
 
 export function AdminClient() {
@@ -72,7 +73,7 @@ export function AdminClient() {
 
   // User form state
   const [showUserForm, setShowUserForm] = useState(false);
-  const [userForm, setUserForm] = useState({ name: "", email: "", password: "", role: "RECEPTIONIST" as Role });
+  const [userForm, setUserForm] = useState({ name: "", email: "", password: "", role: "RECEPTIONIST" as Role, seesPatients: false });
   const [userFormError, setUserFormError] = useState("");
   const [userFormLoading, setUserFormLoading] = useState(false);
 
@@ -112,19 +113,29 @@ export function AdminClient() {
       return;
     }
     setShowUserForm(false);
-    setUserForm({ name: "", email: "", password: "", role: "RECEPTIONIST" });
+    setUserForm({ name: "", email: "", password: "", role: "RECEPTIONIST", seesPatients: false });
     fetchUsers();
     setUserFormLoading(false);
   }
 
-  async function toggleActive(user: UserRow) {
-    await patch(`/api/users/${user.id}`, { active: !user.active });
+  async function changeUser(
+    user: UserRow,
+    change: Partial<Pick<UserRow, "role" | "active" | "seesPatients">>
+  ) {
+    const saved = await patch(`/api/users/${user.id}`, change);
     fetchUsers();
-  }
-
-  async function changeRole(userId: string, role: Role) {
-    await patch(`/api/users/${userId}`, { role });
-    fetchUsers();
+    if (!saved) return;
+    const { upcoming, seesPatients } = await saved.json();
+    if (upcoming > 0) {
+      toast.warning(
+        upcoming === 1
+          ? `${user.name} ainda tem 1 consulta marcada. Remarque ou cancele.`
+          : `${user.name} ainda tem ${upcoming} consultas marcadas. Remarque ou cancele.`,
+        { duration: 10_000 }
+      );
+    } else if (seesPatients && !user.seesPatients) {
+      toast.success("Confira a especialidade e os horários na aba Profissionais.");
+    }
   }
 
   async function saveDentist(dentist: DentistRow) {
@@ -225,6 +236,16 @@ export function AdminClient() {
                     <option key={r} value={r}>{ROLE_LABELS[r]}</option>
                   ))}
                 </select>
+                {userForm.role === "ADMIN" && (
+                  <label className="flex items-center gap-2 text-sm text-gray-700">
+                    <input
+                      type="checkbox"
+                      checked={userForm.seesPatients}
+                      onChange={(e) => setUserForm((f) => ({ ...f, seesPatients: e.target.checked }))}
+                    />
+                    Também atende pacientes
+                  </label>
+                )}
               </div>
               {userFormError && <p className="text-sm text-red-600 mt-3">{userFormError}</p>}
               <button
@@ -257,13 +278,24 @@ export function AdminClient() {
                       <td className="px-6 py-3">
                         <select
                           value={user.role}
-                          onChange={(e) => changeRole(user.id, e.target.value as Role)}
+                          aria-label={`Perfil de ${user.name}`}
+                          onChange={(e) => changeUser(user, { role: e.target.value as Role })}
                           className="text-xs text-gray-900 border border-gray-200 rounded-md px-2 py-1 bg-white"
                         >
                           {(["ADMIN", "DENTIST", "RECEPTIONIST", "PATIENT"] as Role[]).map((r) => (
                             <option key={r} value={r}>{ROLE_LABELS[r]}</option>
                           ))}
                         </select>
+                        {user.role === "ADMIN" && (
+                          <label className="flex items-center gap-1.5 mt-2 text-xs text-gray-700 whitespace-nowrap">
+                            <input
+                              type="checkbox"
+                              checked={user.seesPatients}
+                              onChange={(e) => changeUser(user, { seesPatients: e.target.checked })}
+                            />
+                            Atende pacientes
+                          </label>
+                        )}
                       </td>
                       <td className="px-6 py-3">
                         <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${user.active ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-500"}`}>
@@ -271,7 +303,7 @@ export function AdminClient() {
                         </span>
                       </td>
                       <td className="px-6 py-3">
-                        <button onClick={() => toggleActive(user)} className="text-xs text-gray-500 hover:text-gray-900 underline transition-colors">
+                        <button onClick={() => changeUser(user, { active: !user.active })} className="text-xs text-gray-500 hover:text-gray-900 underline transition-colors">
                           {user.active ? "Desativar" : "Ativar"}
                         </button>
                       </td>
@@ -299,7 +331,7 @@ export function AdminClient() {
             <div className="p-6"><SkeletonList className="h-10" /></div>
           ) : dentists.length === 0 ? (
             <div className="h-40 flex items-center justify-center text-gray-400 text-sm">
-              Nenhum profissional cadastrado. Crie um usuário com perfil Profissional na aba Usuários.
+              Nenhum profissional cadastrado. Crie um usuário com perfil Profissional na aba Usuários, ou marque &quot;Atende pacientes&quot; em quem é da administração.
             </div>
           ) : (
             <div className="divide-y divide-gray-200">

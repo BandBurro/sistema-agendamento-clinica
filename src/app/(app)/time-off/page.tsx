@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { BOOKABLE } from "@/modules/professionals";
 import { TimeOffTab } from "../admin/ClinicSettings";
 
 /** Days off for reception, who cannot open the admin screen, and for professionals to see theirs. */
@@ -10,7 +11,7 @@ export default async function TimeOffPage() {
   if (!["ADMIN", "RECEPTIONIST", "DENTIST"].includes(session.user.role)) redirect("/dashboard");
   const canChange = session.user.role !== "DENTIST";
   const dentists = await prisma.dentist.findMany({
-    where: { user: { active: true } },
+    where: BOOKABLE,
     select: { id: true, user: { select: { name: true } } },
     orderBy: { user: { name: "asc" } },
   });

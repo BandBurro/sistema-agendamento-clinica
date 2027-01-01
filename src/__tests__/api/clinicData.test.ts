@@ -104,6 +104,81 @@ const newPatient = async (extra = {}) => await (await addPatient(req(person(extr
     expect((await updateUser(req({ role: "OWNER" }), params(admin.id))).status).toBe(400);
   });
 
+  describe("an admin who also sees patients", () => {
+    const port = () =>
+      createInternalConnector({
+        clinicName: "Teste",
+        slotMinutes: 60,
+        booking: "confirmed",
+        minNoticeMinutes: 60,
+        maxUpcoming: 3,
+      });
+    const change = (id: string, body: object) => updateUser(req(body), params(id));
+    /** As patients see it: in the list, and with free times. */
+    async function offered(id: string) {
+      const listed = (await port().listProfessionals()).some((p) => p.id === id);
+      const find = { professionalId: id, from: MONDAY, to: MONDAY, limit: 50 };
+      expect((await port().findSlots(find)).length > 0).toBe(listed);
+      as("PATIENT");
+      const ids = (await (await listDentists()).json()).map((d: { id: string }) => d.id);
+      as("ADMIN");
+      expect(ids.includes(id)).toBe(listed);
+      return listed;
+    }
+    async function newOwner() {
+      const body = { name: "Dra. Dona", email: email(), password: "Senha1234", role: "ADMIN" };
+      const owner = await (await addUser(req({ ...body, seesPatients: true }))).json();
+      const dentist = await prisma.dentist.findUniqueOrThrow({ where: { userId: owner.id } });
+      const workingHours = [{ day: "MONDAY", start: "08:00", end: "12:00" }];
+      await updateDentist(req({ workingHours }), params(dentist.id));
+      return { id: owner.id as string, dentistId: dentist.id };
+    }
+
+    it("can be booked until they stop, and keeps what was booked", async () => {
+      const { id, dentistId } = await newOwner();
+      expect(await offered(dentistId)).toBe(true);
+      const { patient } = await newPatient();
+      const at = (startTime: string, endTime: string) =>
+        book(req({ patientId: patient.id, dentistId, date: MONDAY, startTime, endTime }));
+      expect((await at("08:00", "09:00")).status).toBe(201);
+
+      // One's own role is closed to change, but not this
+      as("ADMIN", id);
+      const stopped = await change(id, { seesPatients: false });
+      expect(await stopped.json()).toMatchObject({
+        role: "ADMIN",
+        seesPatients: false,
+        upcoming: 1,
+      });
+      expect(await offered(dentistId)).toBe(false);
+      expect((await at("10:00", "11:00")).status).toBe(409);
+      expect(await prisma.appointment.count({ where: { dentistId } })).toBe(1);
+
+      await change(id, { seesPatients: true });
+      const back = await prisma.dentist.findUniqueOrThrow({ where: { id: dentistId } });
+      expect(back.workingHours).toHaveLength(1);
+      expect(await offered(dentistId)).toBe(true);
+    });
+
+    it("does not see patients unless it was chosen", async () => {
+      const body = { name: "Eu", email: email(), password: "Senha1234", role: "ADMIN" };
+      const { id } = await (await addUser(req(body))).json();
+      expect(await prisma.dentist.count({ where: { userId: id } })).toBe(0);
+    });
+
+    it("follows a change of role", async () => {
+      const { id, userId } = await newDentist();
+      expect((await change(userId, { seesPatients: false })).status).toBe(409);
+      expect((await (await change(userId, { role: "ADMIN" })).json()).seesPatients).toBe(true);
+      expect(await offered(id)).toBe(true);
+      await change(userId, { role: "RECEPTIONIST" });
+      expect(await offered(id)).toBe(false);
+      expect((await change(userId, { seesPatients: true })).status).toBe(409);
+      await change(userId, { role: "DENTIST" });
+      expect(await offered(id)).toBe(true);
+    });
+  });
+
   it("shows patients the dentists without staff emails", async () => {
     await newDentist();
     as("PATIENT");

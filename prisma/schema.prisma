@@ -72,6 +72,8 @@ model Dentist {
   /// Where patients are called to
   room         String?
   workingHours Json // e.g. [{ day: "MONDAY", start: "08:00", end: "18:00" }]
+  /// False for who stopped: their past appointments stay, and nobody can book them
+  seesPatients Boolean  @default(true)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
