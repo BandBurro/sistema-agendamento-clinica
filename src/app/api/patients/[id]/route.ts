@@ -7,6 +7,7 @@ import { toStoredPhone } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
 import { reportError } from "@/lib/report-error";
 import { firstIssue, updatePatientSchema } from "@/lib/validations/clinic";
+import { seesMedicalNotes, visibleTo } from "@/modules/patients/list";
 import { anonymizePatient } from "@/modules/patients/privacy";
 
 type Context = { params: Promise<{ id: string }> };
@@ -18,13 +19,7 @@ export async function GET(_: NextRequest, { params }: Context) {
   if (error) return error;
   const { id } = await params;
   const patient = await prisma.patient.findFirst({
-    where: {
-      id,
-      anonymizedAt: null,
-      ...(session!.user.role === "DENTIST" && {
-        appointments: { some: { dentist: { userId: session!.user.id } } },
-      }),
-    },
+    where: { id, ...visibleTo(session!.user) },
     include: { user: { omit: { password: false } } },
   });
   if (!patient) return notFound();
@@ -37,14 +32,14 @@ export async function GET(_: NextRequest, { params }: Context) {
     hasLogin: Boolean(user.password),
     phone,
     dateOfBirth: dateFromDb(dateOfBirth),
-    medicalNotes,
+    ...(seesMedicalNotes(session!.user.role) && { medicalNotes }),
     ...{ cep, logradouro, numero, complemento, bairro, cidade, uf },
   });
 }
 
-/** Changes the fields that were sent. */
+/** Changes the fields that were sent. Dentists change only the medical notes, the front desk all but them. */
 export async function PATCH(req: NextRequest, { params }: Context) {
-  const { session, error } = await requireAuth(["ADMIN", "RECEPTIONIST"]);
+  const { session, error } = await requireAuth(["ADMIN", "RECEPTIONIST", "DENTIST"]);
   if (error) return error;
   const { id } = await params;
   const body = await req.json().catch(() => null);
@@ -56,12 +51,17 @@ export async function PATCH(req: NextRequest, { params }: Context) {
   const sent = Object.fromEntries(
     Object.entries(parsed.data).filter(([key]) => Object.hasOwn(body, key))
   ) as Partial<typeof parsed.data>;
+  const { role } = session!.user;
+  const refused = Object.keys(sent).some((field) =>
+    field === "medicalNotes" ? !seesMedicalNotes(role) : role === "DENTIST"
+  );
+  if (refused) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { name, email, phone, dateOfBirth, ...details } = sent;
 
   try {
     const result = await prisma.$transaction(async (tx) => {
       const patient = await tx.patient.findFirst({
-        where: { id, anonymizedAt: null },
+        where: { id, ...visibleTo(session!.user) },
         include: { user: { omit: { password: false } } },
       });
       if (!patient) return notFound();

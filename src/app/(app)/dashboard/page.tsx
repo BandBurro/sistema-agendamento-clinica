@@ -42,7 +42,9 @@ export default async function DashboardPage() {
     prisma.appointment.count({
       where: { ...statsWhere, status: "REQUESTED" },
     }),
-    role === "PATIENT" ? Promise.resolve(null) : prisma.patient.count(),
+    role === "ADMIN" || role === "RECEPTIONIST"
+      ? prisma.patient.count({ where: { anonymizedAt: null } })
+      : null,
   ]);
 
   return (

@@ -13,7 +13,7 @@ export default async function PatientsPage() {
     redirect("/dashboard");
   }
 
-  const { patients, total } = await listPatients();
+  const { patients, total } = await listPatients(session.user);
 
   return <PatientsClient role={session.user.role as Role} initial={{ patients, total }} />;
 }

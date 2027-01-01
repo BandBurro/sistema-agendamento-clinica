@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { SkeletonList } from "@/components/ui/Loading";
 import { CountUp, Reveal } from "@/components/ui/Motion";
+import { PatientRecord } from "@/components/ui/PatientRecord";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import type { Role } from "@/generated/prisma/client";
 import { errorMessage } from "@/lib/api-error";
@@ -56,8 +57,7 @@ export function FrontDeskClient({ role }: { role: Role }) {
   }
   const visit = (a: AppointmentWithRelations, action: VisitAction) =>
     send(a.id, "/visit", "POST", { action });
-  const move = (a: AppointmentWithRelations, status: string) =>
-    send(a.id, "", "PATCH", { status });
+  const move = (a: AppointmentWithRelations, status: string) => send(a.id, "", "PATCH", { status });
 
   /** Off the list at a tap, so there must be a way back for a wrong one. */
   async function markMissed(a: AppointmentWithRelations) {
@@ -233,6 +233,11 @@ function Row({
       <div className="flex-1 min-w-40">
         <p className="text-sm font-medium text-gray-900">{appointment.patient.user.name}</p>
         <p className="text-xs text-gray-500">{detail}</p>
+        <PatientRecord
+          patientId={appointment.patient.id}
+          name={appointment.patient.user.name}
+          className="text-xs text-indigo-600 font-medium py-1"
+        />
         {appointment.status === "IN_PROGRESS" && (
           <StatusBadge status={appointment.status} className="mt-1" />
         )}

@@ -2,7 +2,7 @@ import { reportError } from "@/lib/report-error";
 import { after, NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
-import { APPOINTMENT_INCLUDE } from "@/modules/appointments/include";
+import { APPOINTMENT_INCLUDE, forViewer } from "@/modules/appointments/include";
 import { clinicNow, dateToDb, timeToDb } from "@/lib/clinic-time";
 import {
   assertNoClash,
@@ -32,7 +32,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!canAccessAppointment(session!.user, appointment)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
-  return NextResponse.json(appointment);
+  return NextResponse.json(forViewer(session!.user.role, appointment));
 }
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

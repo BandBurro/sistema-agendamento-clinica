@@ -2,10 +2,13 @@
 /** Patient records, privacy and the staff view of conversations. Needs TEST_DATABASE_URL. */
 import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
+import { GET as readAppointment } from "@/app/api/appointments/[id]/route";
+import { GET as listAppointments } from "@/app/api/appointments/route";
 import { GET as readChat, PATCH as handChat } from "@/app/api/conversations/[id]/route";
 import { GET as listChats } from "@/app/api/conversations/route";
 import { GET as exportData } from "@/app/api/patients/[id]/export/route";
 import { DELETE as erase, GET as read, PATCH as edit } from "@/app/api/patients/[id]/route";
+import { GET as search, POST as add } from "@/app/api/patients/route";
 import { GET as myData } from "@/app/api/portal/data/route";
 import { auth } from "@/auth";
 import { addDays, clinicToday, dateToDb, timeToDb } from "@/lib/clinic-time";
@@ -86,10 +89,11 @@ const YESTERDAY = addDays(clinicToday(), -1);
     expect(await (await read(req(), params(id))).json()).toMatchObject({
       phone: "5511912345678",
       name: "Maria Segredo",
-      medicalNotes: "Alergia a dipirona",
       cidade: "Campinas",
       dateOfBirth: "1990-05-20",
     });
+    as("ADMIN");
+    expect((await (await read(req(), params(id))).json()).medicalNotes).toBe("Alergia a dipirona");
     const log = await prisma.auditLog.findFirstOrThrow({ where: { entityId: id } });
     expect(log.details).toEqual({ fields: ["phone"] });
   });
@@ -119,13 +123,70 @@ const YESTERDAY = addDays(clinicToday(), -1);
     expect((await erase(req("DELETE"), params(id))).status).toBe(403);
   });
 
+  it("keeps medical notes between those who treat the patient and admins", async () => {
+    const { id } = await newPatient();
+    const { dentist } = await newAppointment(id, YESTERDAY, "COMPLETED");
+    const change = { medicalNotes: "Alergia a látex" };
+
+    as("DENTIST", dentist.userId);
+    expect((await edit(req("PATCH", change), params(id))).status).toBe(200);
+    expect((await (await read(req(), params(id))).json()).medicalNotes).toBe("Alergia a látex");
+    expect((await edit(req("PATCH", { ...change, phone: "11912345678" }), params(id))).status).toBe(
+      403
+    );
+    expect((await edit(req("PATCH", change), params((await newPatient()).id))).status).toBe(404);
+
+    as("RECEPTIONIST");
+    expect(await (await read(req(), params(id))).json()).not.toHaveProperty("medicalNotes");
+    expect((await edit(req("PATCH", { medicalNotes: "" }), params(id))).status).toBe(403);
+    const person = { name: "Novo", phone: "11912345678", dateOfBirth: "1990-01-01" };
+    expect((await add(req("POST", { ...person, ...change }))).status).toBe(403);
+    expect((await add(req("POST", person))).status).toBe(201);
+  });
+
+  it("lists to a dentist only their own patients and visits", async () => {
+    const mine = await newPatient();
+    const other = await newPatient();
+    const { dentist } = await newAppointment(mine.id, addDays(YESTERDAY, -5), "COMPLETED");
+    await newAppointment(mine.id, YESTERDAY, "COMPLETED");
+    await newAppointment(other.id, YESTERDAY, "COMPLETED");
+    as("DENTIST", dentist.userId);
+    const list = async (query: string) =>
+      (await search(new NextRequest(`http://localhost/api/patients${query}`))).json();
+    for (const query of ["", "?q=segredo"]) {
+      const { patients, total } = await list(query);
+      expect(total).toBe(1);
+      expect(patients[0].id).toBe(mine.id);
+      expect(patients[0].appointments[0].date).toContain(addDays(YESTERDAY, -5));
+    }
+    expect(await list("?view=names")).toHaveLength(1);
+  });
+
+  it("does not show patients what staff wrote about their appointments", async () => {
+    const patient = await newPatient();
+    const { id } = await newAppointment(patient.id, YESTERDAY, "COMPLETED");
+    as("PATIENT", patient.userId);
+    const seen = [
+      await listAppointments(req()),
+      await readAppointment(req(), params(id)),
+      await myData(),
+    ];
+    for (const res of seen) {
+      expect(res.status).toBe(200);
+      expect(JSON.stringify(await res.json())).not.toContain("siso");
+    }
+    as("ADMIN");
+    const full = await (await exportData(req(), params(patient.id))).json();
+    expect(full.appointments[0].notes).toContain("siso");
+  });
+
   it("gives a patient all of their data and nobody else's", async () => {
     const patient = await newPatient();
     await newAppointment(patient.id, YESTERDAY, "COMPLETED");
     await newChat(patient.phone);
     as("PATIENT", patient.userId);
     const text = JSON.stringify(await (await myData()).json());
-    for (const part of ["Maria Segredo", "dipirona", "Campinas", "siso", "Sou a Maria"]) {
+    for (const part of ["Maria Segredo", "dipirona", "Campinas", "Dra. Ana", "Sou a Maria"]) {
       expect(text).toContain(part);
     }
     expect((await exportData(req(), params(patient.id))).status).toBe(403);
