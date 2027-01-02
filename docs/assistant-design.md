@@ -32,7 +32,8 @@ search, booking, reply. Where the code differs from the design below, the code w
   `X-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<seconds>.<body>">`. `/api/v1` with
   `SCHEDULING_SERVER_KEY` set is a working reference. Lists in GET queries are comma-separated.
   Reminders for Package B go out at 08:00 the day before, when `/api/cron/outbox` runs.
-- **Not built:** several clinics in one installation, polling for customers who cannot send
+- **Each clinic has its own installation** (`docs/clinic-setup.md`); several sharing one is not planned.
+- **Not built:** polling for customers who cannot send
   events, and package A's own events (its messages come from `services/notification.ts`).
 
 ## What is being built

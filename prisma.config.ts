@@ -10,6 +10,7 @@ export default defineConfig({
     seed: "tsx prisma/seed.ts",
   },
   datasource: {
-    url: process.env["DATABASE_URL"],
+    // Migrations need a direct connection where DATABASE_URL goes through a pooler
+    url: process.env["MIGRATION_DATABASE_URL"] || process.env["DATABASE_URL"],
   },
 });

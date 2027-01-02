@@ -38,6 +38,10 @@ Scheduling and management for health clinics of any specialty, built with Next.j
 - **Email Verification** — new accounts are inactive until a verification link is clicked (mock in dev, real provider in prod)
 - **Rate Limiting** — in-memory sliding window on registration (5/15 min per IP) and login (10/15 min per email)
 
+## Setting Up a Clinic
+
+Each clinic has its own installation. Follow [docs/clinic-setup.md](docs/clinic-setup.md).
+
 ## Local Setup
 
 ### Prerequisites
@@ -79,7 +83,7 @@ CRON_SECRET="your-cron-secret"
 
 ```bash
 npm run db:migrate    # Apply schema migrations
-npm run db:seed       # Seed with sample data
+npm run db:seed       # ERASES the database, then adds sample data
 ```
 
 ### 4. Run the development server
@@ -131,7 +135,7 @@ npm run format:check  # Prettier (check only, used in CI)
 npm run db:generate    # Regenerate Prisma client after schema changes
 npm run db:migrate     # Run pending migrations (dev)
 npm run db:push        # Push schema without migration (prototyping)
-npm run db:seed        # Reseed sample data
+npm run db:seed        # ERASES the database, then adds sample data
 npm run db:studio      # Open Prisma Studio GUI
 ```
 
@@ -161,7 +165,7 @@ Schedule: 0 11 * * *  (08:00 BRT / 11:00 UTC)
 curl -H "Authorization: Bearer $CRON_SECRET" https://<host>/api/cron/reminders
 ```
 
-If `CRON_SECRET` is not set, the endpoint is unprotected — safe for local dev, not for production.
+Without `CRON_SECRET`, production refuses the call and no reminder is sent. Development allows it.
 
 ## CI Pipeline
 
