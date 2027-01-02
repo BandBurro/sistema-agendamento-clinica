@@ -95,7 +95,7 @@ The product serves clinics of any specialty, not only dental ones. In code and i
 - Deleting a user, patient or dentist who still has records is refused by the database. Deactivate people instead.
 - Patients act through `internalScheduling()` (`src/connectors/index.ts`) from both WhatsApp and the portal (`src/modules/portal.ts`), so both follow the same rules. Staff routes use `src/modules/appointments/booking.ts`, which may book on holidays.
 - Removing a patient's data (`src/modules/patients/privacy.ts`) keeps the row without anything personal. New personal fields must be added to its export and removal.
-- Online sign-up needs the privacy notice accepted (`/privacy`). Change its text and `PRIVACY_VERSION` (`src/lib/privacy-notice.ts`) together: each patient keeps the version they accepted.
+- Patients accept the privacy notice (`/privacy`) at online sign-up, over WhatsApp before the assistant registers them, or by telling staff, who record it (`Patient.privacyVia`). Staff may register someone without it: the record stays empty and shows as "Aceite pendente", never filled in by guess. Store it with `acceptedNow` (`src/lib/privacy-notice.ts`), and change the notice's text and `PRIVACY_VERSION` together: each patient keeps the version they accepted.
 - `/history` shows admins the audit log in words (`src/modules/history.ts`). A new audit entity or detail needs its words there.
 - Report unexpected server errors with `reportError` from `src/lib/report-error.ts`.
 - Validate request bodies with the schemas in `src/lib/validations/`.

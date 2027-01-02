@@ -2,9 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@/generated/prisma/client";
 import { audit } from "@/lib/audit";
 import { requireAuth } from "@/lib/auth-helpers";
-import { dateFromDb, dateToDb } from "@/lib/clinic-time";
+import { clinicNow, dateFromDb, dateToDb } from "@/lib/clinic-time";
 import { toStoredPhone } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
+import { acceptedNow } from "@/lib/privacy-notice";
 import { reportError } from "@/lib/report-error";
 import { firstIssue, updatePatientSchema } from "@/lib/validations/clinic";
 import { seesMedicalNotes, visibleTo } from "@/modules/patients/list";
@@ -34,6 +35,10 @@ export async function GET(_: NextRequest, { params }: Context) {
     dateOfBirth: dateFromDb(dateOfBirth),
     ...(seesMedicalNotes(session!.user.role) && { medicalNotes }),
     ...{ cep, logradouro, numero, complemento, bairro, cidade, uf },
+    privacy: patient.privacyAcceptedAt && {
+      date: clinicNow(patient.privacyAcceptedAt).date,
+      via: patient.privacyVia,
+    },
   });
 }
 
@@ -56,7 +61,7 @@ export async function PATCH(req: NextRequest, { params }: Context) {
     field === "medicalNotes" ? !seesMedicalNotes(role) : role === "DENTIST"
   );
   if (refused) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  const { name, email, phone, dateOfBirth, ...details } = sent;
+  const { name, email, phone, dateOfBirth, privacyAccepted, ...details } = sent;
 
   try {
     const result = await prisma.$transaction(async (tx) => {
@@ -75,6 +80,8 @@ export async function PATCH(req: NextRequest, { params }: Context) {
           { status: 409 }
         );
       }
+      // What is already recorded stays as it was
+      const accepts = privacyAccepted && !patient.privacyAcceptedAt;
       await tx.user.update({ where: { id: patient.userId }, data: { name, email } });
       await tx.patient.update({
         where: { id },
@@ -82,9 +89,13 @@ export async function PATCH(req: NextRequest, { params }: Context) {
           ...details,
           ...(phone && { phone: toStoredPhone(phone) }),
           ...(dateOfBirth && { dateOfBirth: dateToDb(dateOfBirth) }),
+          ...(accepts && acceptedNow("STAFF")),
         },
       });
-      await audit(tx, session!.user.id, "update", "patient", id, { fields: Object.keys(sent) });
+      await audit(tx, session!.user.id, "update", "patient", id, {
+        fields: Object.keys(sent).filter((field) => field !== "privacyAccepted"),
+        ...(accepts && { privacy: "accepted" }),
+      });
       return null;
     });
     return result ?? NextResponse.json({ ok: true });

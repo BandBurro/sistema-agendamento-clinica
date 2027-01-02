@@ -55,6 +55,7 @@ export async function exportPatient(id: string) {
       registeredAt: user.createdAt,
       privacyAcceptedAt: patient.privacyAcceptedAt,
       privacyVersion: patient.privacyVersion,
+      privacyVia: patient.privacyVia,
       appointments: appointments.map((a) => ({
         date: dateFromDb(a.date),
         start: timeFromDb(a.startTime),

@@ -2,7 +2,7 @@ import { reportError } from "@/lib/report-error";
 import { NextRequest, NextResponse } from "next/server";
 import { randomBytes } from "crypto";
 import bcrypt from "bcryptjs";
-import { PRIVACY_VERSION } from "@/lib/privacy-notice";
+import { acceptedNow } from "@/lib/privacy-notice";
 import { prisma } from "@/lib/prisma";
 import { checkRateLimit, clientIp } from "@/lib/rate-limit";
 import { registerSchema } from "@/lib/validations/auth";
@@ -88,8 +88,7 @@ export async function POST(req: NextRequest) {
           create: {
             phone,
             dateOfBirth: new Date(dateOfBirth),
-            privacyAcceptedAt: new Date(),
-            privacyVersion: PRIVACY_VERSION,
+            ...acceptedNow("ONLINE"),
             cep: cepDigits.length === 8 ? cepDigits : null,
             logradouro: blankToNull(logradouro),
             numero: blankToNull(numero),

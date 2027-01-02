@@ -50,12 +50,16 @@ export interface ToolContext {
   slotCount: number;
   appointments: Record<string, Appointment>;
   pending: Proposal | null;
+  /** The notice this conversation was sent, and in which turn. */
+  noticeSent: { version: string; turn: number } | null;
   // What happened during this turn
   /** The appointment booked, moved or cancelled, as it is now. */
   booked: Appointment | null;
   /** For staff to know, when no one needs to act. */
   notice: string | null;
   handoff: string | null;
+  /** The reply must carry the privacy notice. */
+  noticeDue: boolean;
 }
 
 const WEEKDAY_PT: Record<string, string> = {
@@ -310,10 +314,13 @@ export const TOOLS = {
 
   register_patient: tool({
     description:
-      "Cadastra quem está escrevendo de um número sem cadastro. Só chame com o nome completo e a data de nascimento que a própria pessoa informou nesta conversa.",
+      "Cadastra quem está escrevendo de um número sem cadastro. Só chame com o nome completo e a data de nascimento que a própria pessoa informou nesta conversa, e depois que ela aceitar o aviso de privacidade, se houver um.",
     input: z.object({
       full_name: z.string().describe("Nome e sobrenome"),
       date_of_birth: z.string().describe("Data de nascimento, AAAA-MM-DD"),
+      accepted_privacy: z
+        .boolean()
+        .describe("true só se a pessoa respondeu que aceita o aviso de privacidade"),
     }),
     run: async (ctx, input) => {
       if (ctx.patient || Object.keys(ctx.candidates).length) {
@@ -322,11 +329,21 @@ export const TOOLS = {
       if (input.full_name.trim().split(/\s+/).length < 2) {
         throw new ToolError("Peça também o sobrenome.");
       }
+      const notice = ctx.info.privacyNotice;
+      // Nobody can have accepted what they were not sent before their last message
+      const sent = notice && ctx.noticeSent?.version === notice.version;
+      if (notice && !(sent && input.accepted_privacy && ctx.noticeSent!.turn < ctx.turn)) {
+        ctx.noticeDue = !sent;
+        throw new ToolError(
+          `NÃO cadastrado: falta a pessoa aceitar o aviso de privacidade (${notice.url}). Envie o link e pergunte se ela aceita. Se ela não aceitar, não cadastre: use handoff_to_human.`
+        );
+      }
       try {
         ctx.patient = await ctx.port.registerPatient({
           name: input.full_name,
           phone: ctx.phone,
           dateOfBirth: input.date_of_birth,
+          acceptedPrivacyVersion: notice?.version,
           idempotencyKey: `assistant:register:${ctx.phone}`,
         });
       } catch (err) {

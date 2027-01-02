@@ -281,8 +281,28 @@ const booking = (patientId: string, professionalId: string, extra = {}) => ({
       expect(await connector().findPatientsByPhone({ phone })).toEqual([a]);
       const other = connector().registerPatient({ ...input, name: "Outra Pessoa" });
       await expect(other).rejects.toMatchObject({ code: "CONFLICT" });
+      // Nobody asked this one, so nothing may say they accepted
+      expect(await prisma.patient.findUniqueOrThrow({ where: { id: a.id } })).toMatchObject({
+        privacyAcceptedAt: null,
+        privacyVia: null,
+      });
       const unborn = { ...input, phone: `+${newPhone()}`, dateOfBirth: "2030-01-01" };
       await expect(connector().registerPatient(unborn)).rejects.toMatchObject({ code: "INVALID" });
+    });
+  });
+
+  it("keeps which privacy notice a new patient accepted over WhatsApp", async () => {
+    const { id } = await connector().registerPatient({
+      name: "Bia Lima",
+      phone: `+${newPhone()}`,
+      dateOfBirth: "1992-03-04",
+      acceptedPrivacyVersion: "2026-12-31",
+      idempotencyKey: randomUUID(),
+    });
+    expect(await prisma.patient.findUniqueOrThrow({ where: { id } })).toMatchObject({
+      privacyAcceptedAt: NOW,
+      privacyVersion: "2026-12-31",
+      privacyVia: "WHATSAPP",
     });
   });
 

@@ -15,6 +15,7 @@ import { Reveal } from "@/components/ui/Motion";
 interface PatientRow {
   id: string;
   phone: string;
+  privacyAcceptedAt: Date | string | null;
   user: { id: string; name: string; email: string | null; active: boolean };
   appointments: { status: AppointmentStatus; date: Date | string }[];
 }
@@ -187,7 +188,17 @@ export function PatientsClient({ role, initial }: Props) {
                               {patient.user.name.charAt(0).toUpperCase()}
                             </span>
                           </div>
-                          <span className="font-medium text-gray-900">{patient.user.name}</span>
+                          <div>
+                            <span className="font-medium text-gray-900">{patient.user.name}</span>
+                            {canEdit && !patient.privacyAcceptedAt && (
+                              <span
+                                title="Mostre o aviso de privacidade ao paciente e registre o aceite em Editar"
+                                className="block text-xs text-amber-700"
+                              >
+                                Aceite pendente
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </td>
 

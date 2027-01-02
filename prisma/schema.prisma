@@ -83,6 +83,16 @@ model Dentist {
   waitlist     WaitlistEntry[]
 }
 
+/// How the clinic knows a patient accepted the privacy notice
+enum PrivacyChannel {
+  /// Ticked it themselves at online sign-up
+  ONLINE
+  /// Said so to staff, who recorded it
+  STAFF
+  /// Was sent the link by the assistant and answered
+  WHATSAPP
+}
+
 model Patient {
   id                String    @id @default(cuid())
   userId            String    @unique
@@ -96,9 +106,10 @@ model Patient {
   bairro            String?
   cidade            String?
   uf                String?   @db.Char(2)
-  /// When they accepted the privacy notice at sign-up, and which version of it
+  /// When they accepted the privacy notice, which version of it, and where. Null when nobody asked
   privacyAcceptedAt DateTime?
   privacyVersion    String?
+  privacyVia        PrivacyChannel?
   /// Set when personal data was removed at the patient's request
   anonymizedAt      DateTime?
   createdAt         DateTime  @default(now())
