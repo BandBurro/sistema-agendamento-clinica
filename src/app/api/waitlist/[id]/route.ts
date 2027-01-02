@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-helpers";
-import { leaveWaitlist } from "@/modules/waitlist";
+import { leaveWaitlist } from "@/modules/waitlist-entries";
 
 export async function DELETE(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { session, error } = await requireAuth(["ADMIN", "RECEPTIONIST"]);

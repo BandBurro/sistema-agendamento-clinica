@@ -98,6 +98,8 @@ export const capabilitiesSchema = z.object({
   confirmAttendance: z.boolean(),
   /** Whether a phone number unknown to the clinic can be registered over WhatsApp. */
   registerPatient: z.boolean(),
+  /** Whether a patient can ask to be told when a time before theirs frees up. */
+  earlierTime: z.boolean().optional(),
 });
 
 export const schedulingInfoSchema = z.object({
@@ -253,6 +255,15 @@ export const confirmAttendanceInputSchema = z.object({
   idempotencyKey: idempotencyKeySchema,
 });
 
+export const askEarlierTimeInputSchema = z.object({
+  appointmentId: idSchema,
+  /** The connector must reject the call if the appointment is not this patient's. */
+  patientId: idSchema,
+  /** False takes the request back. */
+  wanted: z.boolean(),
+  idempotencyKey: idempotencyKeySchema,
+});
+
 // ---------------------------------------------------------------------------
 // Errors
 // ---------------------------------------------------------------------------
@@ -363,6 +374,7 @@ export type ListAppointmentsInput = z.input<typeof listAppointmentsInputSchema>;
 export type RescheduleInput = z.input<typeof rescheduleInputSchema>;
 export type CancelInput = z.input<typeof cancelInputSchema>;
 export type ConfirmAttendanceInput = z.input<typeof confirmAttendanceInputSchema>;
+export type AskEarlierTimeInput = z.input<typeof askEarlierTimeInputSchema>;
 
 export type EventActor = z.infer<typeof eventActorSchema>;
 export type EventAppointment = z.infer<typeof eventAppointmentSchema>;
@@ -418,4 +430,10 @@ export interface SchedulingPort {
 
   /** Records that the patient will attend. Does not change the status. */
   confirmAttendance(input: ConfirmAttendanceInput): Promise<Appointment>;
+
+  /**
+   * UNSUPPORTED unless capabilities.earlierTime is true. Staff offer a time if
+   * one frees up; the appointment stays as it is, and asking twice changes nothing.
+   */
+  askEarlierTime(input: AskEarlierTimeInput): Promise<Appointment>;
 }

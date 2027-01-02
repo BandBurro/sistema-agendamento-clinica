@@ -25,11 +25,13 @@ import { dropWaitingNews } from "@/services/notification";
 import { phoneVariants } from "@/lib/phone";
 import { FREES_TIME } from "@/types";
 import { audit } from "@/lib/audit";
-import { lockCalendar, toRange } from "@/modules/appointments/booking";
+import { BookingError, lockCalendar, toRange } from "@/modules/appointments/booking";
 import { loadTimeOff } from "@/modules/appointments/time-off";
 import { BOOKABLE } from "@/modules/professionals";
+import { joinWaitlist, leaveWaitlist } from "@/modules/waitlist-entries";
 import { freeSlots, overlaps, parseWorkingHours } from "@/modules/appointments/rules";
 import {
+  askEarlierTimeInputSchema,
   bookInputSchema,
   cancelInputSchema,
   confirmAttendanceInputSchema,
@@ -229,6 +231,7 @@ export function createInternalConnector(options: InternalConnectorOptions): Sche
         cancel: true,
         confirmAttendance: true,
         registerPatient: true,
+        earlierTime: true,
       },
       privacyNotice: privacyNotice(),
     }),
@@ -498,6 +501,23 @@ export function createInternalConnector(options: InternalConnectorOptions): Sche
           });
           return toAppointment(updated);
         });
+      }),
+
+    askEarlierTime: (raw) =>
+      guarded(async () => {
+        const { appointmentId, patientId, wanted } = parse(askEarlierTimeInputSchema, raw);
+        const own = await prisma.$transaction((tx) => loadOwn(tx, appointmentId, patientId));
+        if (wanted) {
+          try {
+            await joinWaitlist({ appointmentId }, actorId, { ownerId: patientId, via, now: now() });
+          } catch (err) {
+            if (!(err instanceof BookingError)) throw err;
+            throw new SchedulingError("FORBIDDEN", "Too late to bring this appointment forward");
+          }
+        } else {
+          await leaveWaitlist({ appointmentId, patientId }, actorId, via);
+        }
+        return toAppointment(own);
       }),
   };
 }

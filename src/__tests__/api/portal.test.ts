@@ -6,6 +6,7 @@ import { DELETE as cancel, PATCH as move } from "@/app/api/portal/appointments/[
 import { POST as ask } from "@/app/api/portal/appointments/route";
 import { GET as slots } from "@/app/api/portal/slots/route";
 import { GET as stats } from "@/app/api/stats/route";
+import { POST as attend } from "@/app/api/portal/appointments/[id]/attendance/route";
 import { auth } from "@/auth";
 import {
   addDays,
@@ -126,6 +127,20 @@ const newPatient = () =>
     const { id } = await (await request()).json();
     expect((await cancel(req("DELETE"), params(id))).status).toBe(200);
     expect(await free()).toContain("09:00");
+  });
+
+  it("records that the patient will come, for an approved appointment of theirs", async () => {
+    const { id } = await (await request()).json();
+    expect((await attend(req("POST"), params(id))).status).toBe(403); // not approved yet
+    await prisma.appointment.update({ where: { id }, data: { status: "SCHEDULED" } });
+    as("PATIENT", (await newPatient()).userId);
+    expect((await attend(req("POST"), params(id))).status).toBe(403);
+    as("PATIENT", patient.userId);
+    expect(await (await attend(req("POST"), params(id))).json()).toMatchObject({
+      attendanceConfirmed: true,
+    });
+    const saved = await prisma.appointment.findUniqueOrThrow({ where: { id } });
+    expect(saved.attendanceConfirmedAt).not.toBeNull();
   });
 
   it("never touches another patient's appointment, and is for patients only", async () => {

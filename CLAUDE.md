@@ -58,7 +58,7 @@ Status changes trigger WhatsApp notifications via the notification service. The 
 
 ### Waitlist
 
-`src/modules/waitlist.ts` (`/waitlist`, "Encaixes" on screen): patients who want a time that is taken, or one before theirs (`appointmentId`). The free times are worked out when the list is read. Staff offer one over WhatsApp or book it; an offer holds nothing, and its `Notification` has a `patientId` instead of an appointment. A reply within a day hands the conversation to staff (`answerOffer`), because the assistant does not know about offers.
+`src/modules/waitlist.ts` (`/waitlist`, "Encaixes" on screen): patients who want a time that is taken, or one before theirs (`appointmentId`). The free times are worked out when the list is read. Staff offer one over WhatsApp or book it; an offer holds nothing, and its `Notification` has a `patientId` instead of an appointment. A reply within a day hands the conversation to staff (`answerOffer`), because the assistant does not know about offers. Joining and leaving is in `src/modules/waitlist-entries.ts`, used by staff, the portal and the assistant (`askEarlierTime`).
 
 ### Reports
 
@@ -133,6 +133,7 @@ prisma/
 ```env
 DATABASE_URL=
 NEXT_PUBLIC_CLINIC_NAME= # read at build time, defaults to "Clínica"
+NEXT_PUBLIC_CLINIC_WHATSAPP= # read at build time, portal link to the clinic; empty hides it
 NEXTAUTH_SECRET=
 NEXTAUTH_URL=
 EVOLUTION_API_URL=

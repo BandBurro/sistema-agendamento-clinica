@@ -100,7 +100,8 @@ const params = (id: string) => ({ params: Promise.resolve({ id }) });
   });
   afterEach(async () => {
     process.env = original;
-    await prisma.waitlistEntry.deleteMany();
+    // Only this file's: others run at the same time
+    await prisma.waitlistEntry.deleteMany({ where: { specialty } });
   });
   afterAll(() => prisma.$disconnect());
 

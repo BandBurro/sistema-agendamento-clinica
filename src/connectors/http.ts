@@ -15,6 +15,7 @@ export const HTTP_ROUTES: Record<keyof SchedulingPort, `${"GET" | "POST"} /${str
   reschedule: "POST /appointments/{id}/reschedule",
   cancel: "POST /appointments/{id}/cancel",
   confirmAttendance: "POST /appointments/{id}/confirm",
+  askEarlierTime: "POST /appointments/{id}/earlier-time",
 };
 
 export const HTTP_STATUS: Record<SchedulingErrorCode, number> = {

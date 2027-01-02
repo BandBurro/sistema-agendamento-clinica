@@ -100,7 +100,7 @@ export function createRestConnector(options: RestConnectorOptions): SchedulingPo
     }
   }
   async function change(
-    name: "book" | "reschedule" | "cancel" | "confirmAttendance",
+    name: "book" | "reschedule" | "cancel" | "confirmAttendance" | "askEarlierTime",
     input: { patientId: string }
   ) {
     const appointment = await call(name, appointmentSchema, input);
@@ -131,5 +131,6 @@ export function createRestConnector(options: RestConnectorOptions): SchedulingPo
     reschedule: (input) => change("reschedule", input),
     cancel: (input) => change("cancel", input),
     confirmAttendance: (input) => change("confirmAttendance", input),
+    askEarlierTime: (input) => change("askEarlierTime", input),
   };
 }

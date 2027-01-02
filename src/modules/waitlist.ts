@@ -5,7 +5,6 @@ import type { Prisma } from "@/generated/prisma/client";
 import { audit } from "@/lib/audit";
 import {
   addDays,
-  clinicNow,
   clinicToday,
   dateFromDb,
   dateToDb,
@@ -30,6 +29,7 @@ import { HANDOFF_MS, NEVER } from "@/modules/assistant";
 import type { Professional } from "@/modules/assistant/contract";
 import { findSlotsAmong } from "@/modules/assistant/slots";
 import { describeSlot } from "@/modules/assistant/tools";
+import { CHANGEABLE } from "@/modules/waitlist-entries";
 import { queueAppointmentNews } from "@/services/notification";
 import { FREES_TIME, type AppointmentWithRelations } from "@/types";
 
@@ -41,25 +41,11 @@ const MAX_LISTED = 50;
 const ANSWER_WITHIN_MS = 24 * 60 * 60_000;
 
 const id = z.string().min(1);
-export const joinSchema = z.union([
-  z.object({ appointmentId: id }),
-  z.object({
-    patientId: id,
-    specialty: z.string().trim().min(1),
-    dentistId: id.nullish().transform((v) => v ?? null),
-    until: z
-      .string()
-      .refine(isDate)
-      .nullish()
-      .transform((v) => v ?? null),
-  }),
-]);
 export const slotSchema = z.object({
   professionalId: id,
   date: z.string().refine(isDate),
   start: z.string().refine(isTime),
 });
-type Join = z.output<typeof joinSchema>;
 type SlotChoice = z.output<typeof slotSchema>;
 
 const INCLUDE = {
@@ -75,69 +61,6 @@ const INCLUDE = {
   appointment: true,
 } as const;
 type Entry = Prisma.WaitlistEntryGetPayload<{ include: typeof INCLUDE }>;
-
-const CHANGEABLE = ["REQUESTED", "SCHEDULED"] as const;
-
-/** Adds a patient, or finds them already there for the same appointment. */
-export async function joinWaitlist(join: Join, actorId: string, ownerId?: string) {
-  return prisma.$transaction(async (tx) => {
-    let data: Prisma.WaitlistEntryUncheckedCreateInput;
-    if ("appointmentId" in join) {
-      const { appointmentId } = join;
-      await tx.$queryRaw`SELECT "id" FROM "Appointment" WHERE "id" = ${appointmentId} FOR UPDATE`;
-      const appointment = await tx.appointment.findUnique({
-        where: { id: appointmentId },
-        include: { dentist: true, waitlistEntry: { select: { id: true } } },
-      });
-      if (!appointment || (ownerId && appointment.patientId !== ownerId)) {
-        throw new BookingError("Agendamento não encontrado.", 404);
-      }
-      if (appointment.waitlistEntry) return appointment.waitlistEntry;
-      const now = clinicNow(new Date());
-      const started =
-        `${dateFromDb(appointment.date)} ${timeFromDb(appointment.startTime)}` <=
-        `${now.date} ${now.time}`;
-      if (started || !CHANGEABLE.some((status) => status === appointment.status)) {
-        throw new BookingError("Essa consulta não pode mais ser adiantada.", 409);
-      }
-      const { patientId, dentistId, dentist } = appointment;
-      data = { appointmentId, patientId, dentistId, specialty: dentist.specialty };
-    } else {
-      const { patientId, dentistId, specialty, until } = join;
-      const [patient, dentist] = await Promise.all([
-        tx.patient.findUnique({ where: { id: patientId } }),
-        dentistId ? tx.dentist.findUnique({ where: { id: dentistId } }) : null,
-      ]);
-      if (!patient || patient.anonymizedAt || (dentistId && !dentist)) {
-        throw new BookingError("Profissional ou paciente não encontrado.", 404);
-      }
-      data = {
-        patientId,
-        dentistId,
-        specialty: dentist?.specialty ?? specialty,
-        until: until && dateToDb(until),
-      };
-    }
-    const entry = await tx.waitlistEntry.create({ data, select: { id: true } });
-    // Entries go away once served, so the log says whose it was
-    await audit(tx, actorId, "create", "waitlist", entry.id, { patientId: data.patientId });
-    return entry;
-  });
-}
-
-export async function leaveWaitlist(where: Prisma.WaitlistEntryWhereInput, actorId: string) {
-  return prisma.$transaction(async (tx) => {
-    const entries = await tx.waitlistEntry.findMany({
-      where,
-      select: { id: true, patientId: true },
-    });
-    for (const entry of entries) {
-      await tx.waitlistEntry.delete({ where: { id: entry.id } });
-      await audit(tx, actorId, "delete", "waitlist", entry.id, { patientId: entry.patientId });
-    }
-    return entries.length > 0;
-  });
-}
 
 /** Entries that can still be served, the ones waiting longest first. */
 const stillWaiting = (): Prisma.WaitlistEntryWhereInput => {

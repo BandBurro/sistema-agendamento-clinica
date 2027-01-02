@@ -517,6 +517,37 @@ export const TOOLS = {
     },
   }),
 
+  ask_earlier_time: tool({
+    description:
+      "Anota que o paciente quer ser avisado se surgir um horário antes da consulta dele, ou desfaz esse pedido. Não muda a consulta nem reserva nada: a equipe avisa se um horário liberar. Use quando os horários livres antes da consulta não servirem.",
+    input: z.object({
+      appointment: z.string().describe("Código da consulta (ex.: A1)"),
+      wanted: z.boolean().describe("true para pedir, false para desistir do pedido"),
+    }),
+    run: async (ctx, input) => {
+      const appointment = await loadAppointment(ctx, input.appointment);
+      try {
+        await ctx.port.askEarlierTime({
+          appointmentId: appointment.id,
+          patientId: requirePatient(ctx).id,
+          wanted: input.wanted,
+          idempotencyKey: `assistant:earlier:${ctx.newId()}`,
+        });
+      } catch (err) {
+        if (err instanceof SchedulingError && err.code === "FORBIDDEN") {
+          throw new ToolError("Esta consulta não pode mais ser adiantada.");
+        }
+        throw err;
+      }
+      return {
+        appointment: describeSlot(appointment, appointment.professional.name),
+        next: input.wanted
+          ? "Anotado. Diga que a equipe avisa por aqui se surgir um horário antes, que não é garantido, e que a consulta continua marcada como está."
+          : "Pedido desfeito. A consulta continua marcada como está.",
+      };
+    },
+  }),
+
   handoff_to_human: tool({
     description:
       "Passa a conversa para a equipe da clínica. Use para o que as outras ferramentas não resolvem, urgência, dúvida clínica, valores e convênios, reclamação, ou se a pessoa pedir um atendente. Depois de chamar, avise que a equipe vai continuar por aqui.",
@@ -539,16 +570,17 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = Object.entries(TOOLS).map(([na
 
 /** Tools that only exist where the scheduling system can do it. */
 const NEEDS: Partial<
-  Record<string, "reschedule" | "cancel" | "confirmAttendance" | "registerPatient">
+  Record<string, "reschedule" | "cancel" | "confirmAttendance" | "registerPatient" | "earlierTime">
 > = {
   propose_reschedule: "reschedule",
   propose_cancellation: "cancel",
   confirm_attendance: "confirmAttendance",
   register_patient: "registerPatient",
+  ask_earlier_time: "earlierTime",
 };
 const isAvailable = (info: SchedulingInfo, name: string) => {
   const needed = NEEDS[name];
-  return !needed || info.capabilities[needed];
+  return !needed || Boolean(info.capabilities[needed]);
 };
 
 export const toolsFor = (info: SchedulingInfo) =>

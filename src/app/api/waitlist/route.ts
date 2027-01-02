@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-helpers";
 import { bookingAnswer } from "@/lib/booking-answer";
-import { joinSchema, joinWaitlist, listWaitlist } from "@/modules/waitlist";
+import { listWaitlist } from "@/modules/waitlist";
+import { joinSchema, joinWaitlist } from "@/modules/waitlist-entries";
 
 /** Who waits, each with the soonest free times that suit them. */
 export async function GET() {

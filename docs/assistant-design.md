@@ -3,7 +3,6 @@
 This document extends the architecture kickoff. Where the two disagree, the section
 "Changes to the kickoff rules" says which one wins.
 
-
 ## Status: first version built
 
 The assistant for package A runs end to end: WhatsApp webhook, conversation, slot
@@ -76,18 +75,19 @@ Package B exposes the same methods over HTTP. The schemas in `contract.ts` are t
 response bodies. Package A serves the same routes as its public API, so the internal and external
 contracts cannot drift apart.
 
-| Method                | Purpose                             | HTTP route (v1)                         |
-| --------------------- | ----------------------------------- | --------------------------------------- |
-| `describe`            | Clinic name, timezone, capabilities | `GET /v1/scheduling`                    |
-| `findPatientsByPhone` | Who is writing to us                | `POST /v1/patients/lookup`              |
-| `registerPatient`     | Register an unknown number          | `POST /v1/patients`                     |
-| `listProfessionals`   | Who takes appointments              | `GET /v1/professionals`                 |
-| `findSlots`           | Free slots in a date range          | `GET /v1/slots`                         |
-| `book`                | Create an appointment               | `POST /v1/appointments`                 |
-| `listAppointments`    | The patient's appointments          | `GET /v1/appointments?patientId=`       |
-| `reschedule`          | Move an appointment                 | `POST /v1/appointments/{id}/reschedule` |
-| `cancel`              | Cancel an appointment               | `POST /v1/appointments/{id}/cancel`     |
-| `confirmAttendance`   | Patient says they will attend       | `POST /v1/appointments/{id}/confirm`    |
+| Method                | Purpose                             | HTTP route (v1)                           |
+| --------------------- | ----------------------------------- | ----------------------------------------- |
+| `describe`            | Clinic name, timezone, capabilities | `GET /v1/scheduling`                      |
+| `findPatientsByPhone` | Who is writing to us                | `POST /v1/patients/lookup`                |
+| `registerPatient`     | Register an unknown number          | `POST /v1/patients`                       |
+| `listProfessionals`   | Who takes appointments              | `GET /v1/professionals`                   |
+| `findSlots`           | Free slots in a date range          | `GET /v1/slots`                           |
+| `book`                | Create an appointment               | `POST /v1/appointments`                   |
+| `listAppointments`    | The patient's appointments          | `GET /v1/appointments?patientId=`         |
+| `reschedule`          | Move an appointment                 | `POST /v1/appointments/{id}/reschedule`   |
+| `cancel`              | Cancel an appointment               | `POST /v1/appointments/{id}/cancel`       |
+| `confirmAttendance`   | Patient says they will attend       | `POST /v1/appointments/{id}/confirm`      |
+| `askEarlierTime`      | Tell me if an earlier time frees up | `POST /v1/appointments/{id}/earlier-time` |
 
 - **Phone lookup is a POST.** The phone number goes in the body, so it never appears in a URL or an
   access log.

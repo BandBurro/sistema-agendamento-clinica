@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-helpers";
 import { bookingAnswer } from "@/lib/booking-answer";
 import { prisma } from "@/lib/prisma";
-import { joinWaitlist, leaveWaitlist } from "@/modules/waitlist";
+import { joinWaitlist, leaveWaitlist } from "@/modules/waitlist-entries";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -21,7 +21,7 @@ export async function POST(_: NextRequest, { params }: Context) {
   if (error) return error;
   const { id } = await params;
   return bookingAnswer("portal waitlist", () =>
-    joinWaitlist({ appointmentId: id }, userId, patientId)
+    joinWaitlist({ appointmentId: id }, userId, { ownerId: patientId })
   );
 }
 

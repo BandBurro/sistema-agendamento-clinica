@@ -268,6 +268,26 @@ describe("looking after appointments", () => {
     );
   });
 
+  it("notes that the patient wants an earlier time, without touching the appointment", async () => {
+    const port = fullPort({ askEarlierTime: jest.fn(async () => MINE) });
+    const describe = port.describe;
+    const withWaitlist = {
+      ...port,
+      describe: async () => {
+        const info = await describe();
+        return { ...info, capabilities: { ...info.capabilities, earlierTime: true } };
+      },
+    } as typeof port;
+    const ask = [call("ask_earlier_time", { appointment: "A1", wanted: true })];
+    const model = scripted(LIST, ask, "Anotado!");
+    await turn(withWaitlist, model);
+    expect(model.lastResults()[0].isError).toBe(false);
+    expect(port.askEarlierTime).toHaveBeenCalledWith(
+      expect.objectContaining({ appointmentId: MINE.id, patientId: ANA.id, wanted: true })
+    );
+    expect(port.reschedule).not.toHaveBeenCalled();
+  });
+
   it("registers a new number, then lets it book in the same turn", async () => {
     const port = fullPort({
       findPatientsByPhone: jest.fn(async () => []),
