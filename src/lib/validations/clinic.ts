@@ -31,6 +31,8 @@ const patientFields = z.object({
     .refine((v) => [10, 11, 12, 13].includes(v.replace(/\D/g, "").length), "Telefone inválido."),
   dateOfBirth: date,
   medicalNotes: optionalText,
+  /** Staff saying the patient accepted the notice. False records nothing. */
+  privacyAccepted: z.boolean("Dados inválidos.").optional(),
   cep: z
     .string()
     .nullish()

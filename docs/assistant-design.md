@@ -111,7 +111,12 @@ contracts cannot drift apart.
 6. **Clinic-local time.** Dates are `YYYY-MM-DD` and times are `HH:mm` in the clinic's timezone,
    which `describe` returns. The `1970-01-01` conversion the app uses today stays inside the
    internal connector.
-7. **Capabilities, not assumptions.** The assistant reads `describe().capabilities` and offers only
+7. **Consent before registering.** With `privacyNotice` in `describe()`, the assistant sends that
+   link and registers a new patient only if they accept it in a later message. The code checks this,
+   not the model. `registerPatient` then carries `acceptedPrivacyVersion`, and the scheduling system
+   must store it. Absent means nobody asked: never record it as accepted. A customer's system that
+   leaves `privacyNotice` out is responsible for consent itself.
+8. **Capabilities, not assumptions.** The assistant reads `describe().capabilities` and offers only
    what the clinic's system supports. Anything else becomes a handoff to a person.
 
 ### How package A maps onto it

@@ -29,6 +29,7 @@ export interface ConversationState {
   slotCount: number;
   appointments: Record<string, Appointment>;
   pending: Proposal | null;
+  noticeSent: { version: string; turn: number } | null;
 }
 
 export const newConversation = (): ConversationState => ({
@@ -41,6 +42,7 @@ export const newConversation = (): ConversationState => ({
   slotCount: 0,
   appointments: {},
   pending: null,
+  noticeSent: null,
 });
 
 export interface TurnInput {
@@ -108,6 +110,7 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
     booked: null,
     notice: null,
     handoff: null,
+    noticeDue: false,
   };
 
   if (!ctx.patient) {
@@ -167,6 +170,15 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
     const summary = action + describeSlot(ctx.pending.slot, ctx.pending.professionalName);
     reply = `${reply}\n\n*${summary}*\nPosso confirmar?`.trim();
   }
+  // Agreeing to the notice only counts for someone who was sent it
+  const notice = ctx.info.privacyNotice;
+  if (notice && ctx.noticeDue && !ctx.patient && !ctx.handoff && !reply.includes(notice.url)) {
+    reply =
+      `${reply}\n\nAviso de privacidade: ${notice.url}\nVocê leu e aceita, para eu fazer o seu cadastro?`.trim();
+  }
+  if (notice && reply.includes(notice.url)) {
+    ctx.noticeSent = { version: notice.version, turn: ctx.turn };
+  }
   // Never leave a booking unannounced
   if (!reply && ctx.booked) reply = announce(ctx.booked);
   if (!reply && ctx.handoff) reply = HANDOFF_REPLY;
@@ -187,6 +199,7 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
       slotCount: ctx.slotCount,
       appointments: ctx.appointments,
       pending: ctx.pending,
+      noticeSent: ctx.noticeSent,
     },
   };
 }

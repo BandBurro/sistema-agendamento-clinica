@@ -32,6 +32,7 @@ export async function listPatients(user: { id: string; role: Role }, query = "",
       select: {
         id: true,
         phone: true,
+        privacyAcceptedAt: true,
         user: { select: { id: true, name: true, email: true, active: true } },
         appointments: {
           ...(user.role === "DENTIST" && { where: { dentist: { userId: user.id } } }),

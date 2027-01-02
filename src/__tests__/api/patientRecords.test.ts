@@ -13,6 +13,7 @@ import { GET as myData } from "@/app/api/portal/data/route";
 import { auth } from "@/auth";
 import { addDays, clinicToday, dateToDb, timeToDb } from "@/lib/clinic-time";
 import { prisma } from "@/lib/prisma";
+import { PRIVACY_VERSION } from "@/lib/privacy-notice";
 import { NEVER } from "@/modules/assistant";
 
 jest.mock("@/auth", () => ({ auth: jest.fn() }));
@@ -96,6 +97,82 @@ const YESTERDAY = addDays(clinicToday(), -1);
     expect((await (await read(req(), params(id))).json()).medicalNotes).toBe("Alergia a dipirona");
     const log = await prisma.auditLog.findFirstOrThrow({ where: { entityId: id } });
     expect(log.details).toEqual({ fields: ["phone"] });
+  });
+
+  describe("consent to the privacy notice", () => {
+    const fields = { name: "Ana Nova", phone: "(11) 91234-5678", dateOfBirth: "1990-05-20" };
+    const saved = (id: string) => prisma.patient.findUniqueOrThrow({ where: { id } });
+    const register = async (body: object) => {
+      const res = await add(req("POST", body));
+      expect(res.status).toBe(201);
+      return (await res.json()).patient.id as string;
+    };
+
+    it("is recorded when staff say so at registration, with who did it", async () => {
+      as("RECEPTIONIST", "front-desk");
+      const id = await register({ ...fields, privacyAccepted: true });
+      const patient = await saved(id);
+      expect(patient).toMatchObject({ privacyVersion: PRIVACY_VERSION, privacyVia: "STAFF" });
+      expect(patient.privacyAcceptedAt).not.toBeNull();
+      const log = await prisma.auditLog.findFirstOrThrow({ where: { entityId: id } });
+      expect(log).toMatchObject({ actorId: "front-desk", details: { privacy: "accepted" } });
+    });
+
+    it("stays pending when nobody asked, and can be recorded later, once", async () => {
+      as("RECEPTIONIST");
+      for (const privacyAccepted of [undefined, false]) {
+        const id = await register({ ...fields, privacyAccepted });
+        expect(await saved(id)).toMatchObject({
+          privacyAcceptedAt: null,
+          privacyVersion: null,
+          privacyVia: null,
+        });
+      }
+      const { id } = await newPatient();
+      expect((await (await read(req(), params(id))).json()).privacy).toBeNull();
+      const accept = () => edit(req("PATCH", { privacyAccepted: true }), params(id));
+      expect((await accept()).status).toBe(200);
+      const first = await saved(id);
+      expect(first.privacyVia).toBe("STAFF");
+      expect((await (await read(req(), params(id))).json()).privacy).toMatchObject({
+        via: "STAFF",
+      });
+
+      await accept();
+      await edit(req("PATCH", { privacyAccepted: false }), params(id));
+      expect((await saved(id)).privacyAcceptedAt).toEqual(first.privacyAcceptedAt);
+      expect(
+        await prisma.auditLog.count({
+          where: { entityId: id, details: { path: ["privacy"], equals: "accepted" } },
+        })
+      ).toBe(1);
+    });
+
+    it("never replaces what the patient accepted themselves", async () => {
+      const { id } = await newPatient();
+      const own = {
+        privacyAcceptedAt: new Date("2026-01-02T12:00:00Z"),
+        privacyVersion: "2026-01-01",
+        privacyVia: "ONLINE" as const,
+      };
+      await prisma.patient.update({ where: { id }, data: own });
+      as("RECEPTIONIST");
+      await edit(req("PATCH", { ...fields, privacyAccepted: true }), params(id));
+      expect(await saved(id)).toMatchObject(own);
+      as("ADMIN");
+      expect(await (await exportData(req(), params(id))).json()).toMatchObject({
+        privacyVersion: "2026-01-01",
+        privacyVia: "ONLINE",
+      });
+    });
+
+    it("is not for professionals to record", async () => {
+      const patient = await newPatient();
+      const { dentist } = await newAppointment(patient.id, YESTERDAY, "COMPLETED");
+      as("DENTIST", dentist.userId);
+      const res = await edit(req("PATCH", { privacyAccepted: true }), params(patient.id));
+      expect(res.status).toBe(403);
+    });
   });
 
   it("does not let staff take over a login through its email", async () => {

@@ -6,6 +6,7 @@ import { requireAuth } from "@/lib/auth-helpers";
 import { dateToDb } from "@/lib/clinic-time";
 import { toStoredPhone } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
+import { acceptedNow } from "@/lib/privacy-notice";
 import { firstIssue, patientSchema } from "@/lib/validations/clinic";
 import { listPatients, seesMedicalNotes, visibleTo } from "@/modules/patients/list";
 
@@ -38,7 +39,7 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) {
     return NextResponse.json({ error: firstIssue(parsed.error) }, { status: 400 });
   }
-  const { name, email, password, phone, dateOfBirth, ...details } = parsed.data;
+  const { name, email, password, phone, dateOfBirth, privacyAccepted, ...details } = parsed.data;
   if (details.medicalNotes && !seesMedicalNotes(session!.user.role)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -60,6 +61,7 @@ export async function POST(req: NextRequest) {
               phone: toStoredPhone(phone),
               dateOfBirth: dateToDb(dateOfBirth),
               ...details,
+              ...(privacyAccepted && acceptedNow("STAFF")),
             },
           },
         },
@@ -70,7 +72,9 @@ export async function POST(req: NextRequest) {
           patient: { select: { id: true, phone: true } },
         },
       });
-      await audit(tx, session!.user.id, "create", "patient", created.patient!.id);
+      await audit(tx, session!.user.id, "create", "patient", created.patient!.id, {
+        ...(privacyAccepted && { privacy: "accepted" }),
+      });
       return created;
     });
     return NextResponse.json(user, { status: 201 });

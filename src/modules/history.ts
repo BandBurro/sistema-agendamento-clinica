@@ -80,6 +80,7 @@ export function describeDetails(entity: string, details: unknown): string {
     d.attendance === true && "presença confirmada",
     d.notes === "changed" && "observações",
     typeof d.offered === "string" && `ofereceu ${when(d.offered)}`,
+    d.privacy === "accepted" && "aviso de privacidade aceito",
     d.anonymized === true && "dados pessoais apagados",
     Array.isArray(d.role)
       ? `perfil: ${role(d.role[0])} → ${role(d.role[1])}`

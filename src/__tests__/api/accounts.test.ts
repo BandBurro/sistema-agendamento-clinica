@@ -128,6 +128,7 @@ const form = () => ({
       where: { user: { email: data.email } },
     });
     expect(patient.privacyVersion).toBe(PRIVACY_VERSION);
+    expect(patient.privacyVia).toBe("ONLINE");
     expect(patient.privacyAcceptedAt).not.toBeNull();
   });
 

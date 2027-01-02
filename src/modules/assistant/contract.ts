@@ -107,6 +107,13 @@ export const schedulingInfoSchema = z.object({
     timezone: timezoneSchema,
   }),
   capabilities: capabilitiesSchema,
+  /**
+   * The privacy notice a new patient must accept before the assistant registers
+   * them. Without it, the assistant registers people without asking.
+   */
+  privacyNotice: z
+    .object({ url: z.url({ protocol: /^https?$/ }), version: z.string().min(1).max(64) })
+    .optional(),
 });
 
 // ---------------------------------------------------------------------------
@@ -171,6 +178,8 @@ export const registerPatientInputSchema = z.object({
   name: z.string().min(2).max(120),
   phone: phoneSchema,
   dateOfBirth: localDateSchema.optional(),
+  /** The version of describe().privacyNotice they were sent and accepted. Absent: nobody asked. */
+  acceptedPrivacyVersion: z.string().min(1).max(64).optional(),
   idempotencyKey: idempotencyKeySchema,
 });
 

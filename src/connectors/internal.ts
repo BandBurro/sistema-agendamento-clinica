@@ -7,6 +7,7 @@
 import { reportError } from "@/lib/report-error";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { acceptedNow, privacyNotice } from "@/lib/privacy-notice";
 import { Prisma } from "@/generated/prisma/client";
 import type { AppointmentStatus as DbStatus } from "@/generated/prisma/client";
 import {
@@ -229,6 +230,7 @@ export function createInternalConnector(options: InternalConnectorOptions): Sche
         confirmAttendance: true,
         registerPatient: true,
       },
+      privacyNotice: privacyNotice(),
     }),
 
     findPatientsByPhone: (raw) =>
@@ -236,7 +238,8 @@ export function createInternalConnector(options: InternalConnectorOptions): Sche
 
     registerPatient: (raw) =>
       guarded(async () => {
-        const { name, phone, dateOfBirth } = parse(registerPatientInputSchema, raw);
+        const input = parse(registerPatientInputSchema, raw);
+        const { name, phone, dateOfBirth, acceptedPrivacyVersion: accepted } = input;
         if (!dateOfBirth || dateOfBirth > clinicNow(now()).date || dateOfBirth < "1900-01-01") {
           throw new SchedulingError("INVALID", "A valid date of birth is required");
         }
@@ -254,13 +257,20 @@ export function createInternalConnector(options: InternalConnectorOptions): Sche
               name: name.trim(),
               role: "PATIENT",
               patient: {
-                create: { phone: phone.replace(/\D/g, ""), dateOfBirth: dateToDb(dateOfBirth) },
+                create: {
+                  phone: phone.replace(/\D/g, ""),
+                  dateOfBirth: dateToDb(dateOfBirth),
+                  ...(accepted && acceptedNow("WHATSAPP", accepted, now())),
+                },
               },
             },
             select: { name: true, patient: { select: { id: true } } },
           });
           const id = user.patient!.id;
-          await audit(tx, actorId, "create", "patient", id, { via });
+          await audit(tx, actorId, "create", "patient", id, {
+            via,
+            ...(accepted && { privacy: "accepted" }),
+          });
           return { id, name: user.name };
         });
       }),

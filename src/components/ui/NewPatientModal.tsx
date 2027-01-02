@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { PrivacyChannel } from "@/generated/prisma/client";
 import { fetchAddressByCep } from "@/services/viacep";
 
 /** Formata CEP: XXXXX-XXX */
@@ -38,6 +39,12 @@ interface Props {
   onCreated: () => void;
 }
 
+const ACCEPTED_VIA: Record<PrivacyChannel, string> = {
+  ONLINE: "pelo próprio paciente, no cadastro online",
+  STAFF: "registrado pela equipe",
+  WHATSAPP: "pelo WhatsApp",
+};
+
 type CepLookupStatus = "idle" | "loading" | "not-found";
 
 export function NewPatientModal({ patientId, onClose, onCreated }: Props) {
@@ -61,6 +68,8 @@ export function NewPatientModal({ patientId, onClose, onCreated }: Props) {
 
   const [loaded, setLoaded] = useState(!patientId);
   const [hasLogin, setHasLogin] = useState(false);
+  const [privacy, setPrivacy] = useState<{ date: string; via: PrivacyChannel } | null>(null);
+  const [accepted, setAccepted] = useState(false);
 
   useEffect(() => {
     if (!patientId) return;
@@ -77,6 +86,7 @@ export function NewPatientModal({ patientId, onClose, onCreated }: Props) {
           cep: formatCEP(saved.cep ?? ""),
         }));
         setHasLogin(saved.hasLogin);
+        setPrivacy(saved.privacy);
         setLoaded(true);
       })
       .catch(() => current && setError("Não foi possível carregar o paciente."));
@@ -117,7 +127,7 @@ export function NewPatientModal({ patientId, onClose, onCreated }: Props) {
       const res = await fetch(patientId ? `/api/patients/${patientId}` : "/api/patients", {
         method: patientId ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, ...(accepted && { privacyAccepted: true }) }),
       });
 
       if (!res.ok) {
@@ -312,6 +322,39 @@ export function NewPatientModal({ patientId, onClose, onCreated }: Props) {
               </div>
             </fieldset>
 
+            {privacy ? (
+              <p className="text-sm text-gray-500 pt-3 border-t border-gray-100">
+                Aviso de privacidade aceito em {privacy.date.split("-").reverse().join("/")},{" "}
+                {ACCEPTED_VIA[privacy.via]}.
+              </p>
+            ) : (
+              loaded && (
+                <div className="pt-3 border-t border-gray-100">
+                  <label className="flex items-start gap-2.5 text-sm text-gray-700">
+                    <input
+                      type="checkbox"
+                      checked={accepted}
+                      onChange={(e) => setAccepted(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 accent-indigo-600"
+                    />
+                    <span>
+                      O paciente ou responsável leu e aceitou o{" "}
+                      <a
+                        href="/privacy"
+                        target="_blank"
+                        className="text-indigo-600 hover:text-indigo-700 font-medium underline"
+                      >
+                        aviso de privacidade
+                      </a>
+                    </span>
+                  </label>
+                  <p className="mt-1 ml-6.5 text-xs text-gray-500">
+                    Marque só depois de mostrar o aviso à pessoa. Sem isso, o cadastro fica como
+                    aceite pendente.
+                  </p>
+                </div>
+              )
+            )}
           </div>
 
           {error && (

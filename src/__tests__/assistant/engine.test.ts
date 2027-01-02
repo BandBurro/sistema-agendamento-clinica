@@ -274,7 +274,11 @@ describe("looking after appointments", () => {
       listAppointments: jest.fn(async () => []),
     });
     const register = [
-      call("register_patient", { full_name: "Ana Souza", date_of_birth: "1990-01-01" }),
+      call("register_patient", {
+        full_name: "Ana Souza",
+        date_of_birth: "1990-01-01",
+        accepted_privacy: false,
+      }),
     ];
     const result = await turn(port, scripted(register, FIND, PROPOSE, "Quarta às 14h, confirma?"));
     expect(port.registerPatient).toHaveBeenCalledWith(
@@ -283,10 +287,72 @@ describe("looking after appointments", () => {
     expect(result.state.pending).not.toBeNull();
   });
 
+  describe("the privacy notice, before registering", () => {
+    const NOTICE = { url: "https://clinica.test/privacy", version: "v1" };
+    const noticePort = (notice = NOTICE) => {
+      const port = fullPort({ findPatientsByPhone: jest.fn(async () => []) });
+      const describe = port.describe;
+      return {
+        ...port,
+        describe: async () => ({ ...(await describe()), privacyNotice: notice }),
+      } as typeof port;
+    };
+    const register = (accepted_privacy = true) => [
+      call("register_patient", {
+        full_name: "Ana Souza",
+        date_of_birth: "1990-01-01",
+        accepted_privacy,
+      }),
+    ];
+    const ASK = `Qual seu nome completo e nascimento? Aviso: ${NOTICE.url} Você aceita?`;
+
+    it("registers only who was sent it in an earlier message, whatever the model says", async () => {
+      const port = noticePort();
+      const first = await turn(port, scripted(register(), "Só um instante."));
+      expect(port.registerPatient).not.toHaveBeenCalled();
+      expect(first.reply).toContain(NOTICE.url);
+
+      const model = scripted(register(), "Cadastro feito!");
+      await turn(port, model, first.state, "aceito");
+      expect(port.registerPatient).toHaveBeenCalledWith(
+        expect.objectContaining({ acceptedPrivacyVersion: "v1" })
+      );
+    });
+
+    it("takes the data and the answer in one message", async () => {
+      const port = noticePort();
+      const first = await turn(port, scripted(ASK));
+      expect(first.reply).toBe(ASK);
+      await turn(port, scripted(register(), "Feito!"), first.state, "Ana Souza, 1/1/90, aceito");
+      expect(port.registerPatient).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not register who did not accept", async () => {
+      const port = noticePort();
+      const { state } = await turn(port, scripted(ASK));
+      const handoff = [call("handoff_to_human", { reason: "Não aceitou o aviso" })];
+      const result = await turn(port, scripted(register(false), handoff, "Ok."), state, "não");
+      expect(port.registerPatient).not.toHaveBeenCalled();
+      expect(result.reply).toBe("Ok.");
+    });
+
+    it("asks again when the notice changed in between", async () => {
+      const { state } = await turn(noticePort(), scripted(ASK));
+      const port = noticePort({ url: "https://clinica.test/privacy", version: "v2" });
+      const result = await turn(port, scripted(register(), "Um instante."), state, "aceito");
+      expect(port.registerPatient).not.toHaveBeenCalled();
+      expect(result.reply).toContain(NOTICE.url);
+    });
+  });
+
   it("does not register a number that already has a patient", async () => {
     const port = fullPort();
     const register = [
-      call("register_patient", { full_name: "Bia Lima", date_of_birth: "2000-01-01" }),
+      call("register_patient", {
+        full_name: "Bia Lima",
+        date_of_birth: "2000-01-01",
+        accepted_privacy: true,
+      }),
     ];
     const model = scripted(register, "Você já tem cadastro.");
     await turn(port, model);
