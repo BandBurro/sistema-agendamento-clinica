@@ -8,6 +8,7 @@ const url = process.env.TEST_DATABASE_URL;
 import { randomUUID } from "node:crypto";
 import { createInternalConnector } from "@/connectors/internal";
 import { prisma } from "@/lib/prisma";
+import { PRIVACY_VERSION } from "@/lib/privacy-notice";
 import { processConversation, receiveMessage } from "@/modules/assistant";
 import type { CallModel } from "@/modules/assistant/llm";
 
@@ -289,6 +290,22 @@ const booking = (patientId: string, professionalId: string, extra = {}) => ({
       const unborn = { ...input, phone: `+${newPhone()}`, dateOfBirth: "2030-01-01" };
       await expect(connector().registerPatient(unborn)).rejects.toMatchObject({ code: "INVALID" });
     });
+  });
+
+  it("gives the assistant a notice to send only when the app knows its address", async () => {
+    const before = process.env.NEXTAUTH_URL;
+    try {
+      process.env.NEXTAUTH_URL = "https://clinica.test";
+      expect((await connector().describe()).privacyNotice).toEqual({
+        url: "https://clinica.test/privacy",
+        version: PRIVACY_VERSION,
+      });
+      delete process.env.NEXTAUTH_URL;
+      expect((await connector().describe()).privacyNotice).toBeUndefined();
+    } finally {
+      if (before === undefined) delete process.env.NEXTAUTH_URL;
+      else process.env.NEXTAUTH_URL = before;
+    }
   });
 
   it("keeps which privacy notice a new patient accepted over WhatsApp", async () => {
