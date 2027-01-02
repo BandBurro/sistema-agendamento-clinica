@@ -12,6 +12,8 @@ import { SlotPicker } from "./SlotPicker";
 import { RequestAppointmentForm } from "./RequestAppointmentForm";
 import { STATUS_STYLES, type AppointmentWithRelations } from "@/types";
 import { utcTimeToLocal, utcDateToLocal } from "@/lib/time";
+import { CLINIC_WHATSAPP_URL } from "@/lib/clinic";
+import { addDays, clinicNow, clinicToday, dateFromDb, timeFromDb } from "@/lib/clinic-time";
 
 interface Props {
   patientName: string;
@@ -34,10 +36,15 @@ export function PatientPortalClient({ patientName }: Props) {
     fetchAppointments();
   }, [fetchAppointments]);
 
-  const upcoming = appointments.filter((a) =>
-    ["REQUESTED", "SCHEDULED", "IN_PROGRESS"].includes(a.status)
+  const now = clinicNow(new Date());
+  // One that is over may still be open, when staff did not close it
+  const upcoming = appointments.filter(
+    (a) =>
+      ["REQUESTED", "SCHEDULED", "IN_PROGRESS"].includes(a.status) &&
+      `${dateFromDb(new Date(a.date))} ${timeFromDb(new Date(a.endTime))}` >
+        `${now.date} ${now.time}`
   );
-  const past = appointments.filter((a) => ["COMPLETED", "CANCELLED", "NO_SHOW"].includes(a.status));
+  const past = appointments.filter((a) => !upcoming.includes(a));
 
   return (
     <div className="h-full overflow-y-auto px-4 sm:px-6 py-6 space-y-6 max-w-2xl">
@@ -163,9 +170,16 @@ export function PatientPortalClient({ patientName }: Props) {
         </>
       )}
 
-      <a href="/api/portal/data" download className="inline-block text-sm text-indigo-600">
-        Baixar meus dados
-      </a>
+      <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-indigo-600">
+        {CLINIC_WHATSAPP_URL && (
+          <a href={CLINIC_WHATSAPP_URL} target="_blank" rel="noreferrer">
+            Falar com a clínica no WhatsApp
+          </a>
+        )}
+        <a href="/api/portal/data" download>
+          Baixar meus dados
+        </a>
+      </div>
     </div>
   );
 }
@@ -256,8 +270,26 @@ function ChangeAppointment({
 
   const link = "text-sm font-medium py-1.5 disabled:opacity-50";
   if (mode === "idle") {
+    // Asked when the reminder goes out: too early, an answer says little
+    const isNear = dateFromDb(new Date(appt.date)) <= addDays(clinicToday(), 1);
     return (
       <div className="rise flex flex-wrap gap-x-4 pt-1">
+        {appt.attendanceConfirmedAt ? (
+          <p className="w-full text-sm text-green-700">Presença confirmada</p>
+        ) : (
+          appt.status === "SCHEDULED" &&
+          isNear && (
+            <button
+              disabled={saving}
+              onClick={() =>
+                send({ method: "POST" }, "Presença confirmada. Até breve!", "/attendance")
+              }
+              className={`${link} text-green-700`}
+            >
+              Confirmar presença
+            </button>
+          )
+        )}
         <button onClick={() => setMode("move")} className={`${link} text-indigo-600`}>
           Remarcar
         </button>

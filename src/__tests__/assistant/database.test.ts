@@ -291,6 +291,36 @@ const booking = (patientId: string, professionalId: string, extra = {}) => ({
     });
   });
 
+  it("puts a patient on the waitlist for an earlier time, once, and off it again", async () => {
+    const [patientId, dentistId] = [await newPatient(), await newDentist()];
+    const { id: appointmentId } = await connector().book(booking(patientId, dentistId));
+    const ask = (wanted: boolean, who = patientId) =>
+      connector().askEarlierTime({
+        appointmentId,
+        patientId: who,
+        wanted,
+        idempotencyKey: randomUUID(),
+      });
+    const entries = () => prisma.waitlistEntry.count({ where: { appointmentId } });
+
+    await expect(ask(true, await newPatient())).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(await ask(true)).toMatchObject({ id: appointmentId, status: "confirmed" });
+    await ask(true);
+    expect(await entries()).toBe(1);
+    await ask(false);
+    expect(await entries()).toBe(0);
+    const logs = await prisma.auditLog.findMany({
+      where: { entity: "waitlist", details: { path: ["patientId"], equals: patientId } },
+    });
+    expect(logs.map((l) => [l.action, (l.details as { via: string }).via]).sort()).toEqual([
+      ["create", "whatsapp"],
+      ["delete", "whatsapp"],
+    ]);
+
+    await connector().cancel({ appointmentId, patientId, idempotencyKey: randomUUID() });
+    await expect(ask(true)).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+
   it("keeps which privacy notice a new patient accepted over WhatsApp", async () => {
     const { id } = await connector().registerPatient({
       name: "Bia Lima",

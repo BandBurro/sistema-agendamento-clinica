@@ -90,6 +90,8 @@ const remote = (key = "server-key") =>
 
       const own = { appointmentId: booked.id, patientId: patient.id, idempotencyKey: randomUUID() };
       expect((await port.confirmAttendance(own)).attendanceConfirmed).toBe(true);
+      expect((await port.askEarlierTime({ ...own, wanted: true })).id).toBe(booked.id);
+      await port.askEarlierTime({ ...own, wanted: false });
       expect(await port.reschedule({ ...own, ...at("10:00", "11:00") })).toMatchObject({
         id: booked.id,
         start: "10:00",
