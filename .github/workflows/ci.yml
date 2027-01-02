@@ -3,8 +3,8 @@ name: CI
 on:
   push:
     branches: [main, master]
+  # Stacked ones too, whatever branch they go into
   pull_request:
-    branches: [main, master]
 
 jobs:
   ci:

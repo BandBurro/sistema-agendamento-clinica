@@ -34,6 +34,12 @@ const COLUMNS: AppointmentStatus[] = [
   "NO_SHOW",
 ];
 
+/** Finished ones show the latest first; the others, what comes first. */
+const FINISHED: AppointmentStatus[] = ["COMPLETED", "CANCELLED", "NO_SHOW"];
+/** Cards drawn per column at a time: a busy month has thousands. */
+const PER_COLUMN = 30;
+const defaultFrom = () => addDays(clinicToday(), -30);
+
 interface Props {
   dentists: DentistWithUser[];
 }
@@ -45,8 +51,9 @@ export function KanbanBoard({ dentists }: Props) {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [dentistFilter, setDentistFilter] = useState("");
   // Recent by default: the whole history only grows
-  const [dateFrom, setDateFrom] = useState(() => addDays(clinicToday(), -30));
+  const [dateFrom, setDateFrom] = useState(defaultFrom);
   const [dateTo, setDateTo] = useState("");
+  const [shown, setShown] = useState<Partial<Record<AppointmentStatus, number>>>({});
   const [selected, setSelected] = useState<AppointmentWithRelations | null>(null);
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
@@ -55,7 +62,7 @@ export function KanbanBoard({ dentists }: Props) {
     setLoading(true);
     const params = new URLSearchParams();
     if (dentistFilter) params.set("dentistId", dentistFilter);
-    if (dateFrom) params.set("from", dateFrom);
+    params.set("from", dateFrom || defaultFrom());
     if (dateTo) params.set("to", dateTo);
     const res = await fetch(`/api/appointments?${params}`);
     if (res.ok) setAppointments(await res.json());
@@ -68,8 +75,10 @@ export function KanbanBoard({ dentists }: Props) {
 
   const activeAppt = appointments.find((a) => a.id === activeId);
 
-  const getColumnAppts = (status: AppointmentStatus) =>
-    appointments.filter((a) => a.status === status);
+  const getColumnAppts = (status: AppointmentStatus) => {
+    const found = appointments.filter((a) => a.status === status);
+    return FINISHED.includes(status) ? found.reverse() : found;
+  };
 
   function handleDragStart({ active }: DragStartEvent) {
     setActiveId(active.id as string);
@@ -159,9 +168,13 @@ export function KanbanBoard({ dentists }: Props) {
             min={dateFrom || undefined}
             className="border border-control rounded-lg px-2 py-1.5 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
-          {(dateFrom || dateTo) && (
+          {(dateFrom !== defaultFrom() || dateTo) && (
             <button
-              onClick={() => { setDateFrom(""); setDateTo(""); }}
+              aria-label="Voltar ao período padrão"
+              onClick={() => {
+                setDateFrom(defaultFrom());
+                setDateTo("");
+              }}
               className="text-xs text-gray-400 hover:text-gray-600"
             >
               ✕
@@ -194,6 +207,8 @@ export function KanbanBoard({ dentists }: Props) {
         <div className="flex gap-4 w-fit mx-auto">
           {COLUMNS.map((status) => {
             const colAppts = getColumnAppts(status);
+            const drawn = colAppts.slice(0, shown[status] ?? PER_COLUMN);
+            const hidden = colAppts.length - drawn.length;
             return (
               <KanbanColumn
                 key={status}
@@ -203,10 +218,10 @@ export function KanbanBoard({ dentists }: Props) {
                 onCardClick={(appt) => setSelected(appt)}
               >
                 <SortableContext
-                  items={colAppts.map((a) => a.id)}
+                  items={drawn.map((a) => a.id)}
                   strategy={verticalListSortingStrategy}
                 >
-                  {colAppts.map((appt) => (
+                  {drawn.map((appt) => (
                     <KanbanCard
                       key={appt.id}
                       appointment={appt}
@@ -215,6 +230,16 @@ export function KanbanBoard({ dentists }: Props) {
                     />
                   ))}
                 </SortableContext>
+                {hidden > 0 && (
+                  <button
+                    onClick={() =>
+                      setShown((s) => ({ ...s, [status]: drawn.length + PER_COLUMN }))
+                    }
+                    className="py-2 text-sm font-medium text-indigo-600"
+                  >
+                    Mostrar mais ({hidden})
+                  </button>
+                )}
               </KanbanColumn>
             );
           })}
