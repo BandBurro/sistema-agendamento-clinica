@@ -18,7 +18,7 @@ npm test -- --testPathPattern=<file>             # Single test file
 # Database (Prisma)
 npx prisma migrate dev        # Apply migrations (dev)
 npx prisma migrate deploy     # Apply migrations (prod)
-npx prisma db seed            # Seed with sample data
+npx prisma db seed            # ERASES the database, then adds sample data
 npx prisma studio             # GUI database browser
 npx prisma generate           # Regenerate Prisma client after schema changes
 ```
@@ -81,6 +81,10 @@ Appointment dates and times are stored as the clinic's wall clock in UTC fields.
 
 Database tests need `TEST_DATABASE_URL` (a disposable database with migrations applied) and are skipped without it.
 
+### One Installation per Clinic
+
+Each clinic has its own database and deployment of the same code, so no table has a clinic id. `docs/clinic-setup.md` is the setup guide: update it when a setting is added or changes. `scripts/first-admin.ts` creates a new clinic's first admin.
+
 ### Any Health Specialty
 
 The product serves clinics of any specialty, not only dental ones. In code and in the database a professional is still called `Dentist` (role `DENTIST`); everything people read says "profissional". The clinic name is `CLINIC_NAME` (`src/lib/clinic.ts`, from `NEXT_PUBLIC_CLINIC_NAME`): never write a clinic name in a screen or message. Specialties are free text, compared with `sameSpecialty` (`src/lib/specialties.ts`).
@@ -132,6 +136,7 @@ prisma/
 
 ```env
 DATABASE_URL=
+MIGRATION_DATABASE_URL= # optional, direct address when DATABASE_URL is pooled
 NEXT_PUBLIC_CLINIC_NAME= # read at build time, defaults to "Clínica"
 NEXT_PUBLIC_CLINIC_WHATSAPP= # read at build time, portal link to the clinic; empty hides it
 NEXTAUTH_SECRET=
